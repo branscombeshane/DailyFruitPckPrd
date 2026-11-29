@@ -508,6 +508,9 @@
     }
     .slip-header{text-align:center;border-bottom:1px dashed #000;padding-bottom:7px;margin-bottom:7px;}
     .slip-header h1{font-size:19px;margin:0 0 2px;}
+    /* 29 Nov 2026: Daily Fruit logo on the slip (never on Blendid's) */
+    .slip-logo{display:block;height:44px;width:auto;max-width:100%;margin:0 auto 4px;}
+    body.biz-blendid .slip-logo{display:none;}
     .slip-type{font-size:13px;text-transform:uppercase;letter-spacing:1px;}
     .slip-ref-line{font-size:24px;font-weight:700;text-align:center;margin:7px 0;}
     .slip-meta{font-size:14.5px;margin-top:4px;word-break:break-word;}
@@ -657,6 +660,11 @@
     background:#fff;border-radius:18px;padding:36px 30px;max-width:360px;width:100%;text-align:center;
   }
   .lock-badge{font-size:40px;margin-bottom:6px;}
+  /* 29 Nov 2026 (Shane): Daily Fruit logo on the sign-in and shift screens (white card, so no badge needed); never on
+     Blendid's address or for Blendid logins */
+  .df-logo{line-height:0;margin:0 auto 12px;}
+  .df-logo img{height:40px;width:auto;max-width:100%;display:inline-block;}
+  html.site-blendid .df-logo, body.biz-blendid .df-logo{display:none;}
   .lock-box h1{font-size:21px;margin:0 0 6px;color:var(--green-dark);}
   html.site-blendid #shift-select-screen .packer-tile{border-color:#d6d6d6;}
   .lock-box p{color:var(--muted);font-size:14px;margin:0 0 20px;}
@@ -723,7 +731,7 @@
 <!-- ============ LOGIN SCREEN ============ -->
 <div id="lock-screen" class="hidden">
   <div class="lock-box">
-    <div class="lock-badge">🍈</div>
+    <div class="df-logo"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
     <div class="lock-brand-blendid"><div class="wordmark">BLENDID</div><div class="sub">Operations</div></div>
     <h1 class="lock-default-title">Daily Fruit — Packing &amp; Production</h1>
     <p>Sign in with your name and PIN to continue.</p>
@@ -743,7 +751,7 @@
 <!-- ============ SHIFT SELECT (shown right after a successful sign-in) ============ -->
 <div id="shift-select-screen" class="hidden">
   <div class="lock-box" style="max-width:480px;">
-    <div class="lock-badge">🕒</div>
+    <div class="df-logo"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit"></div>
     <h1 id="shift-select-heading">Which shift are you on?</h1>
     <p>This picks which Packers/Kitchen Managers you'll see as tap-tiles for this login — it's asked every time, not saved to your account.</p>
     <div class="tile-grid" id="shift-select-grid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr));margin:0 auto;"></div>
@@ -1413,6 +1421,7 @@
 <!-- ============ PRINT SLIP ============ -->
 <div id="print-slip">
   <div class="slip-header">
+    <img class="slip-logo" src="icons/daily-fruit-logo.png" alt="Daily Fruit">
     <h1 id="slip-company">Daily Fruit</h1>
     <div class="slip-type" id="slip-type-label">Packing Slip</div>
   </div>
