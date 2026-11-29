@@ -599,6 +599,8 @@
     text-align:center;padding:9px;font-size:14px;font-weight:600;z-index:200;
   }
   .conn-banner #conn-banner-detail{font-weight:400;opacity:.85;font-size:12.5px;}
+  .sage-alert{background:var(--crit);color:#fff;font-weight:700;font-size:15px;padding:10px 16px;text-align:center;line-height:1.35;}
+  .sage-alert small{display:block;font-weight:500;font-size:13px;opacity:.92;margin-top:2px;}
 
   /* ---------- loading indicator ----------
      Full-screen dimming overlay with a big centered spinner, shown whenever a
@@ -766,6 +768,9 @@
     <button class="icon-btn hidden" id="admin-gear-btn" title="Admin">⚙</button>
   </div>
 </div>
+
+<!-- 29 Nov 2026: red banner when new orders are NOT coming in from Sage (server: sageAlertForBoard_) -->
+<div class="sage-alert hidden" id="sage-alert"></div>
 
 <!-- ============ QUICK BAR: search + jump-to-section counts ============ -->
 <div id="quick-bar">
@@ -1801,6 +1806,17 @@ function speedCsv_() {
 // valid (PIN changed, account deactivated/deleted elsewhere) and the only
 // right move is to sign this device out rather than keep retrying.
 const AUTH_ERROR_MESSAGES = ['Name not recognized.', 'Incorrect PIN.', 'This user has been deactivated - ask an Admin to reactivate it.'];
+// 29 Nov 2026 (Shane): Sage refused the app's login on a Saturday evening and no orders came in for 13 hours without
+// anyone on the floor knowing. Every board shows this until orders flow again.
+function renderSageAlert_(a) {
+  const el = document.getElementById('sage-alert');
+  if (!el) return;
+  if (!a) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.innerHTML = a.kind === 'login'
+    ? `⚠ New orders are NOT coming in from Sage since ${escapeHtml(a.sinceText || '')} - the Sage connection needs reconnecting.<small>Orders loaded in Sage since then are missing from this board. Tell Shane or a manager now.</small>`
+    : `⚠ No new orders from Sage since ${escapeHtml(a.sinceText || '')} - the order import is not getting through.<small>Orders loaded in Sage since then may be missing from this board. Tell Shane or a manager.</small>`;
+  el.classList.remove('hidden');
+}
 function handleApiResponse(res) {
   hideConnBanner();
   if (!res.ok) {
@@ -2121,6 +2137,7 @@ function loadBoard(isFirstLoad) {
     if (myGeneration !== boardLoadGeneration) return; // superseded by a newer poll (e.g. a wake-from-sleep refresh) - ignore this stale result
     boardFetchInFlight = false;
     boardPollFailCount = 0;
+    renderSageAlert_(data && data.sageAlert); // 29 Nov 2026: on every reply, also "unchanged"
     if (data && data.unchanged) return; // nothing new - keep what's on screen (ages still tick via the 15 s redraw)
     lastFullBoardAt = Date.now();
     boardData = data;
