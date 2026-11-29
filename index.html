@@ -600,6 +600,7 @@
   }
   .conn-banner #conn-banner-detail{font-weight:400;opacity:.85;font-size:12.5px;}
   .sage-alert{background:var(--crit);color:#fff;font-weight:700;font-size:15px;padding:10px 16px;text-align:center;line-height:1.35;}
+  .sage-alert.sage-alert-warn{background:#f5c542;color:#3a2a00;}
   .sage-alert small{display:block;font-weight:500;font-size:13px;opacity:.92;margin-top:2px;}
 
   /* ---------- loading indicator ----------
@@ -1811,7 +1812,15 @@ const AUTH_ERROR_MESSAGES = ['Name not recognized.', 'Incorrect PIN.', 'This use
 function renderSageAlert_(a) {
   const el = document.getElementById('sage-alert');
   if (!el) return;
+  // 29 Nov 2026: yellow 30-day "reconnect Sage before ..." reminder - managers only, the floor can't act on it.
+  if (a && a.kind === 'reauth' && !(typeof prepCanManage_ === 'function' && prepCanManage_())) a = null;
   if (!a) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.toggle('sage-alert-warn', a.kind === 'reauth');
+  if (a.kind === 'reauth') {
+    el.innerHTML = `⏰ Sage sign-in runs out around ${escapeHtml(a.dueText || '')} (Sage ends it every 30 days) - reconnect before then so orders keep coming in.<small>Packing Apps Script: run sageStartAuth, open the link, sign in to Sage. Takes 3 minutes; this reminder then goes away.</small>`;
+    el.classList.remove('hidden');
+    return;
+  }
   el.innerHTML = a.kind === 'login'
     ? `⚠ New orders are NOT coming in from Sage since ${escapeHtml(a.sinceText || '')} - the Sage connection needs reconnecting.<small>Orders loaded in Sage since then are missing from this board. Tell Shane or a manager now.</small>`
     : `⚠ No new orders from Sage since ${escapeHtml(a.sinceText || '')} - the order import is not getting through.<small>Orders loaded in Sage since then may be missing from this board. Tell Shane or a manager.</small>`;
