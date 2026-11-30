@@ -1461,6 +1461,10 @@
 /* =====================================================================
    CONFIG — paste your Apps Script Web App URL here after deployment.
    ===================================================================== */
+// SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
+// version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
+// tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
+const SITE_VERSION = '2026-11-30.1';
 const APP_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbw-XsBcOz0DtO7c-OTle7heBrwqBthX40xh9YBT7Ag0PHb1PpBqfDlR32mw2jin2gVE_g/exec',
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -7044,6 +7048,43 @@ function refreshTodayHistories() {
 
 /* Refresh age badges every second without waiting for a full board reload */
 setInterval(() => { if (boardData) { renderBoard(); renderProductionBoard(); } }, 15000);
+
+// ---- New-version reload (30 Nov 2026) ----
+// Every 5 minutes (and when the tab comes back into view) fetch version.json, bypassing every cache. If it names a different
+// SITE_VERSION, reload at the first quiet moment: no window or Admin open, no save on its way, nobody touched or typed on
+// the screen for 30 s (a cursor resting in a box, e.g. the sign-in name, doesn't count as busy). The reload opens the page under ?v=<new version> so GitHub Pages' 10-minute browser cache can't hand back
+// the old page; the sign-in survives (sessionStorage is kept). At most one reload per 10 minutes, so a slow GitHub Pages
+// rollout can never cause a reload loop.
+let siteNewVersion_ = null, siteLastTouch_ = Date.now();
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { siteLastTouch_ = Date.now(); }, { passive: true }));
+function siteQuiet_() {
+  if (apiCallsInFlight > 0) return false;
+  if (Date.now() - siteLastTouch_ < 30000) return false;
+  if (document.querySelector('.modal-overlay:not(.hidden)')) return false;
+  const adm = document.getElementById('admin-overlay');
+  if (adm && !adm.classList.contains('hidden')) return false;
+  return true;
+}
+function siteReloadIfQuiet_() {
+  if (!siteNewVersion_ || !siteQuiet_()) return;
+  let last = 0;
+  try { last = Number(sessionStorage.getItem('df_site_reload_at')) || 0; } catch (e) {}
+  if (Date.now() - last < 10 * 60 * 1000) return;
+  try { sessionStorage.setItem('df_site_reload_at', String(Date.now())); } catch (e) {}
+  const u = new URL(location.href);
+  u.searchParams.set('v', siteNewVersion_);
+  location.replace(u.toString());
+}
+function siteVersionCheck_() {
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => { if (j && j.version && j.version !== SITE_VERSION) { siteNewVersion_ = String(j.version); siteReloadIfQuiet_(); } })
+    .catch(() => { /* offline or GitHub hiccup: try again next time */ });
+}
+setInterval(siteVersionCheck_, 5 * 60 * 1000);
+setInterval(siteReloadIfQuiet_, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) siteVersionCheck_(); });
+setTimeout(siteVersionCheck_, 20000);
 
 // Registers sw.js so the browser can offer this as an installable app (the
 // install icon in Chrome/Edge's address bar on a PC, "Add to Home Screen" on
