@@ -1111,7 +1111,7 @@
     <button class="pill-btn" id="admin-close-btn">Close</button>
   </div>
   <div class="admin-tabs">
-    <button class="admin-tab active" data-tab="import">Import orders</button>
+    <button class="admin-tab active" data-tab="import">Import log</button>
     <button class="admin-tab" data-tab="products">Products</button>
     <button class="admin-tab" data-tab="shifts">Shifts</button>
     <button class="admin-tab" data-tab="customer-shelf-life">Customer Shelf Life</button>
@@ -1126,19 +1126,9 @@
   </div>
 
   <div class="admin-panel" id="tab-import">
-    <h3>Import orders from Sage</h3>
-    <p style="color:var(--muted);font-size:14px;">Export your order/invoice list from Sage as a CSV, then upload it or paste the contents below. Rows are grouped into orders by the order/invoice number. Items already imported (same order/invoice number) are skipped automatically. Sage's order export doesn't include a category per line, so each item's Packing/Production split comes from the <strong>Products</strong> tab instead — keep that list up to date.</p>
-    <div class="field">
-      <label>Upload CSV file</label>
-      <input type="file" id="csv-file-input" accept=".csv,text/csv">
-    </div>
-    <div class="field">
-      <label>...or paste CSV contents</label>
-      <textarea id="csv-text-input" rows="8" placeholder="Order,Customer,Code,Description,Qty,Unit&#10;SO-1001,ABC Foods,BUT001,Butternut - kg,20,kg"></textarea>
-    </div>
-    <button class="btn-primary" id="import-btn">Import</button>
-    <div class="result-box hidden" id="import-result"></div>
-    <h3 style="margin-top:26px;">Recent imports</h3>
+    <h3>Orders imported from Sage</h3>
+    <p style="color:var(--muted);font-size:14px;">Orders come in from Sage automatically every 10 minutes. (The CSV upload was removed with the move to the new server, Shane 1 Dec 2026.)</p>
+    <h3 style="margin-top:18px;">Recent imports</h3>
     <div id="import-log-list" style="max-height:200px;overflow-y:auto;"></div>
   </div>
 
@@ -6685,14 +6675,6 @@ function wireStaticEvents() {
     };
   });
 
-  document.getElementById('csv-file-input').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { document.getElementById('csv-text-input').value = reader.result; };
-    reader.readAsText(file);
-  });
-  document.getElementById('import-btn').onclick = doImport;
 
   document.getElementById('products-csv-file-input').addEventListener('change', (e) => {
     const file = e.target.files[0];
