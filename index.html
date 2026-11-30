@@ -1387,7 +1387,7 @@
     </div>
     <div class="field">
       <label>Email-import passcode</label>
-      <input type="text" id="set-import-passcode">
+      <input type="text" id="set-import-passcode" placeholder="(hidden - type a new passcode to change it)">
       <p style="color:var(--muted);font-size:12.5px;margin:6px 0 0;">Must match the SITE_PASSCODE constant in EmailImport.gs — this is only for that automated inbox watcher, not a personal login. It has no effect on anyone's Users sign-in.</p>
     </div>
     <div class="field">
@@ -1464,9 +1464,9 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-11-30.1';
+const SITE_VERSION = '2026-12-01.1';
 const APP_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbw-XsBcOz0DtO7c-OTle7heBrwqBthX40xh9YBT7Ag0PHb1PpBqfDlR32mw2jin2gVE_g/exec',
+  API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing', // Supabase (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
   // MFG_ACTIONS go there, everything else (incl. blendidRefreshDemand - the Sage read stays in Packing) to API_URL.
   MFG_API_URL: 'https://script.google.com/macros/s/AKfycbyDFFw35FR4NXG_FSCeSrqFQDK8Y3fWTglsXqTTSmszSNJA5VM3k-c7u3H5niQxrJWH/exec'
@@ -5977,7 +5977,7 @@ function loadAdminData(silent) {
     document.getElementById('set-prod-cats').value = data.settings.ProductionCategoryNames || 'Prepped';
     document.getElementById('set-refresh').value = data.settings.BoardRefreshSeconds || 5;
     document.getElementById('set-label-shelf-days').value = data.settings.LabelShelfLifeDays || 5;
-    document.getElementById('set-import-passcode').value = data.settings.ImportPasscode || '';
+    document.getElementById('set-import-passcode').value = ''; // never sent by the server; blank on save = keep
     document.getElementById('set-import-alert-email').value = data.settings.ImportAlertEmail || '';
     document.getElementById('set-retention-days').value = data.settings.HistoryRetentionDays || 14;
   }).catch(err => { if (silent) console.error(err); else alert(err.message); });
@@ -6276,7 +6276,7 @@ function renderUsersAdmin(users) {
   list.innerHTML = users.map(u => `
     <div class="user-row" data-user-row="${escapeHtml(u.name)}">
       <input type="text" class="user-name-input" value="${escapeHtml(u.name)}" placeholder="Name">
-      <input type="text" class="user-pin-input" inputmode="numeric" value="${escapeHtml(u.pin)}" placeholder="PIN">
+      <input type="text" class="user-pin-input" inputmode="numeric" value="" placeholder="New PIN" title="Type a new PIN to change it; leave blank to keep the current one">
       <select class="user-role-select">
         ${['Factory Floor', 'Production Manager', 'Admin'].map(r => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
       </select>
@@ -6313,7 +6313,7 @@ function renderUsersAdmin(users) {
           // of the account any more (picked fresh at login), so there's
           // nothing shift-related to keep in sync here.
           if (originalName.toLowerCase() === userName.toLowerCase()) {
-            userName = newName; userPin = newPin; userRole = newRole;
+            userName = newName; if (newPin) userPin = newPin; userRole = newRole;
             sessionStorage.setItem('df_user_name', userName);
             sessionStorage.setItem('df_user_pin', userPin);
             sessionStorage.setItem('df_user_role', userRole);
