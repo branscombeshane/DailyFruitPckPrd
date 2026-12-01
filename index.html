@@ -1454,7 +1454,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-01.1';
+const SITE_VERSION = '2026-12-01.2';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -1820,7 +1820,7 @@ function renderSageAlert_(a) {
   if (!a) { el.classList.add('hidden'); el.innerHTML = ''; return; }
   el.classList.toggle('sage-alert-warn', a.kind === 'reauth');
   if (a.kind === 'reauth') {
-    el.innerHTML = `⏰ Sage sign-in runs out around ${escapeHtml(a.dueText || '')} (Sage ends it every 30 days) - reconnect before then so orders keep coming in.<small>Packing Apps Script: run sageStartAuth, open the link, sign in to Sage. Takes 3 minutes; this reminder then goes away.</small>`;
+    el.innerHTML = `⏰ Sage sign-in runs out around ${escapeHtml(a.dueText || '')} (Sage ends it every 30 days) - reconnect before then so orders keep coming in.<small>Open trays.dailyfruit.co.za/sage-connect, sign in with your Admin name and PIN, then with Sage. Takes 3 minutes; this reminder then goes away.</small>`;
     el.classList.remove('hidden');
     return;
   }
