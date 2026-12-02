@@ -1454,7 +1454,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-02.1';
+const SITE_VERSION = '2026-12-02.2';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -6419,8 +6419,8 @@ function renderNeedsReviewList(needsReview) {
 
 // Admin > Products > Unclassified (Shane, 2 Dec 2026): "find the orders these products belong to". Same match rule as the
 // server's Needs Review list: by product code when the line has one, else by the normalised description. Looks in the
-// open board orders plus today's and yesterday's printed / completed lists (an order that is already done is no longer on
-// the board but its lines still count here until the nightly archive). Tap an order -> the normal order details window.
+// server's getNeedsReviewOrders (every order behind the line); fallback for an older server: the open board plus today's and
+// yesterday's printed / completed lists. Tap an order -> the normal order details window.
 function reviewNormDesc_(d) {
   return String(d || '').replace(/[‐‑‒–—―−]/g, '-').replace(/[   ]/g, ' ')
     .replace(/[​‌‍﻿]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -6440,26 +6440,37 @@ function openNeedsReviewOrders_(code, desc, expected, btn) {
   document.getElementById('prep-info-close-btn').onclick = () => modal.classList.add('hidden');
   modal.classList.remove('hidden');
   if (btn) btn.disabled = true;
-  const yest = new Date(); yest.setDate(yest.getDate() - 1);
-  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const days = [todayDateStr(), ymd(yest)];
   const quiet = { silent: true };
-  const calls = [apiGet('getBoard', {}, quiet).then(d => (d && d.orders) || []).catch(() => ((boardData && boardData.orders) || []))];
-  days.forEach(day => {
-    calls.push(apiGet('getOrdersForDate', { date: day }, quiet).then(r => (r && r.orders) || []).catch(() => []));
-    calls.push(apiGet('getOrdersForDate', { date: day, type: 'productionCompleted' }, quiet).then(r => (r && r.orders) || []).catch(() => []));
-  });
-  Promise.all(calls).then(lists => {
-    if (btn) btn.disabled = false;
-    const seen = {};
-    const found = [];
-    lists.forEach((list, i) => list.forEach(o => {
+  const pick = list => {
+    const seen = {}, found = [];
+    list.forEach(o => {
       if (!o || seen[o.orderId]) return;
       const lines = (o.items || []).filter(matches);
       if (!lines.length) return;
       seen[o.orderId] = true;
-      found.push({ order: o, lines: lines, onBoard: i === 0 });
-    }));
+      found.push({ order: o, lines: lines });
+    });
+    return found;
+  };
+  // The server lists every order behind the product (getNeedsReviewOrders, 2 Dec 2026). If it can't (older server), search
+  // the open board + today's / yesterday's printed and completed lists instead.
+  const fromServer = () => apiGet('getNeedsReviewOrders', { productCode: code || '', description: desc || '' }, quiet).then(d => {
+    if (!d || !Array.isArray(d.orders)) throw new Error('no list');
+    return { found: pick(d.orders), orphans: d.orphanLines || [], complete: true };
+  });
+  const fromLists = () => {
+    const yest = new Date(); yest.setDate(yest.getDate() - 1);
+    const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const calls = [apiGet('getBoard', {}, quiet).then(d => (d && d.orders) || []).catch(() => ((boardData && boardData.orders) || []))];
+    [todayDateStr(), ymd(yest)].forEach(day => {
+      calls.push(apiGet('getOrdersForDate', { date: day }, quiet).then(r => (r && r.orders) || []).catch(() => []));
+      calls.push(apiGet('getOrdersForDate', { date: day, type: 'productionCompleted' }, quiet).then(r => (r && r.orders) || []).catch(() => []));
+    });
+    return Promise.all(calls).then(lists => ({ found: pick([].concat.apply([], lists)), orphans: [], complete: false }));
+  };
+  fromServer().catch(fromLists).then(res => {
+    if (btn) btn.disabled = false;
+    const found = res.found;
     found.sort((a, b) => String(a.order.deliveryDate || '').localeCompare(String(b.order.deliveryDate || '')) || String(a.order.sageRef || '').localeCompare(String(b.order.sageRef || '')));
     const lineCount = found.reduce((n, f) => n + f.lines.length, 0);
     const status = o => o.productionCompletedAt ? '✅ Completed ' + fmtTime(o.productionCompletedAt)
@@ -6480,8 +6491,11 @@ function openNeedsReviewOrders_(code, desc, expected, btn) {
         + '<ul class="item-list">' + f.lines.map(it => '<li><span>' + escapeHtml(it.description || '') + '</span><span class="item-qty">' + escapeHtml(String(it.qty == null ? '' : it.qty)) + ' ' + escapeHtml(it.unit || '') + '</span></li>').join('') + '</ul>'
         + '</div>';
     }).join('');
-    if (!found.length) html = '<p class="prep-meta">Not found on the board or in today\'s / yesterday\'s printed and completed orders. It may be on an order finished earlier — search Data History by delivery date.</p>';
-    else if (expected && lineCount < expected) html += '<p class="prep-meta">' + (expected - lineCount) + ' more line(s) are on orders finished before yesterday — search Data History by delivery date to see those.</p>';
+    if (res.orphans.length) html += '<p class="prep-meta">' + res.orphans.length + ' line(s) belong to an order that is no longer in the system (order ' + escapeHtml(res.orphans.map(l => l.orderId).join(', ')) + '). Dismiss with ✕ if it is not a real product.</p>';
+    if (!found.length && !res.orphans.length) html = res.complete
+      ? '<p class="prep-meta">No order has this line any more — it may have just been classified or dismissed. Close and reopen Admin to refresh the list.</p>'
+      : '<p class="prep-meta">Not found on the board or in today\'s / yesterday\'s printed and completed orders. It may be on an order finished earlier — search Data History by delivery date.</p>';
+    else if (!res.complete && expected && lineCount < expected) html += '<p class="prep-meta">' + (expected - lineCount) + ' more line(s) are on orders finished before yesterday — search Data History by delivery date to see those.</p>';
     const body = document.getElementById('prep-info-body');
     body.innerHTML = html;
     body.querySelectorAll('[data-review-open]').forEach(card => {
