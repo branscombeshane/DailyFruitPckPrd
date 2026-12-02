@@ -1454,7 +1454,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-01.2';
+const SITE_VERSION = '2026-12-02.1';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -6366,6 +6366,7 @@ function renderNeedsReviewList(needsReview) {
       <div style="min-width:180px;">
         <div style="font-weight:700;">${p.productCode ? escapeHtml(p.productCode) : escapeHtml(p.description || '(no description)')}</div>
         <div style="color:var(--muted);font-size:13px;">${p.productCode ? escapeHtml(p.description || '') + ' — ' : ''}on ${p.orderCount} order line(s)${p.productCode ? '' : ' — no Sage code on this one, matched by description'}</div>
+        <button type="button" class="link-btn" style="background:none;border:none;padding:4px 0 0;color:var(--green-dark);font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;" data-review-orders="${escapeHtml(p.reviewKey)}" data-review-code="${escapeHtml(p.productCode || '')}" data-review-desc="${escapeHtml(p.description || '')}" data-review-count="${Number(p.orderCount) || 0}">🔍 Show the order${Number(p.orderCount) === 1 ? '' : 's'}</button>
       </div>
       <div style="display:flex;gap:8px;flex:1;min-width:220px;">
         <select data-review-category="${escapeHtml(p.reviewKey)}" style="flex:1;padding:9px 10px;border:2px solid var(--line);border-radius:8px;">
@@ -6377,6 +6378,9 @@ function renderNeedsReviewList(needsReview) {
         <button class="icon-btn" style="background:#f3d6d6;color:#a11;width:38px;height:38px;font-size:14px;flex:0 0 auto;" data-review-delete="${escapeHtml(p.reviewKey)}" data-review-code="${escapeHtml(p.productCode || '')}" data-review-desc="${escapeHtml(p.description || '')}" title="Delete — dismiss without adding a product">✕</button>
       </div>
     </div>`).join('');
+  el.querySelectorAll('[data-review-orders]').forEach(btn => {
+    btn.onclick = () => openNeedsReviewOrders_(btn.getAttribute('data-review-code'), btn.getAttribute('data-review-desc'), Number(btn.getAttribute('data-review-count')) || 0, btn);
+  });
   el.querySelectorAll('[data-review-save]').forEach(btn => {
     btn.onclick = () => {
       const key = btn.getAttribute('data-review-save');
@@ -6410,6 +6414,84 @@ function renderNeedsReviewList(needsReview) {
         loadBoard(false);
       }).catch(err => { alert(err.message); btn.disabled = false; });
     };
+  });
+}
+
+// Admin > Products > Unclassified (Shane, 2 Dec 2026): "find the orders these products belong to". Same match rule as the
+// server's Needs Review list: by product code when the line has one, else by the normalised description. Looks in the
+// open board orders plus today's and yesterday's printed / completed lists (an order that is already done is no longer on
+// the board but its lines still count here until the nightly archive). Tap an order -> the normal order details window.
+function reviewNormDesc_(d) {
+  return String(d || '').replace(/[‐‑‒–—―−]/g, '-').replace(/[   ]/g, ' ')
+    .replace(/[​‌‍﻿]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+function openNeedsReviewOrders_(code, desc, expected, btn) {
+  const codeKey = String(code || '').trim().toLowerCase();
+  const descKey = reviewNormDesc_(desc);
+  const label = code ? code + (desc ? ' — ' + desc : '') : (desc || '(no description)');
+  // A line without a productCode field at all (older server reply) is matched by description.
+  const matches = it => it && it.needsReview && ((codeKey && it.productCode !== undefined) ? String(it.productCode || '').trim().toLowerCase() === codeKey
+    : (codeKey ? reviewNormDesc_(it.description) === descKey : (!String(it.productCode || '').trim() && reviewNormDesc_(it.description) === descKey)));
+  const modal = document.getElementById('prep-info-modal');
+  document.querySelector('#prep-info-modal .modal-box').style.maxWidth = '640px';
+  document.getElementById('prep-info-title').textContent = 'Orders with ' + label;
+  document.getElementById('prep-info-sub').textContent = 'Looking for the orders…';
+  document.getElementById('prep-info-body').innerHTML = '<p class="prep-meta">⏳ Loading…</p>';
+  document.getElementById('prep-info-close-btn').onclick = () => modal.classList.add('hidden');
+  modal.classList.remove('hidden');
+  if (btn) btn.disabled = true;
+  const yest = new Date(); yest.setDate(yest.getDate() - 1);
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const days = [todayDateStr(), ymd(yest)];
+  const quiet = { silent: true };
+  const calls = [apiGet('getBoard', {}, quiet).then(d => (d && d.orders) || []).catch(() => ((boardData && boardData.orders) || []))];
+  days.forEach(day => {
+    calls.push(apiGet('getOrdersForDate', { date: day }, quiet).then(r => (r && r.orders) || []).catch(() => []));
+    calls.push(apiGet('getOrdersForDate', { date: day, type: 'productionCompleted' }, quiet).then(r => (r && r.orders) || []).catch(() => []));
+  });
+  Promise.all(calls).then(lists => {
+    if (btn) btn.disabled = false;
+    const seen = {};
+    const found = [];
+    lists.forEach((list, i) => list.forEach(o => {
+      if (!o || seen[o.orderId]) return;
+      const lines = (o.items || []).filter(matches);
+      if (!lines.length) return;
+      seen[o.orderId] = true;
+      found.push({ order: o, lines: lines, onBoard: i === 0 });
+    }));
+    found.sort((a, b) => String(a.order.deliveryDate || '').localeCompare(String(b.order.deliveryDate || '')) || String(a.order.sageRef || '').localeCompare(String(b.order.sageRef || '')));
+    const lineCount = found.reduce((n, f) => n + f.lines.length, 0);
+    const status = o => o.productionCompletedAt ? '✅ Completed ' + fmtTime(o.productionCompletedAt)
+      : o.printedAt ? '📦 Slip printed ' + fmtTime(o.printedAt) + (o.assignedTo ? ' — ' + o.assignedTo : '')
+      : '🆕 Not started yet';
+    document.getElementById('prep-info-sub').textContent = found.length
+      ? found.length + ' order' + (found.length === 1 ? '' : 's') + ' · ' + lineCount + ' line' + (lineCount === 1 ? '' : 's') + '. Tap an order for its full details.'
+      : '';
+    let html = found.map((f, i) => {
+      const o = f.order;
+      return '<div class="order-card" data-review-open="' + i + '" style="cursor:pointer;margin-bottom:10px;">'
+        + '<div class="order-card-head"><div>'
+        + '<div class="order-ref">' + escapeHtml(o.sageRef || '') + '</div>'
+        + '<div class="order-customer">' + escapeHtml(o.customerName || '') + '</div>'
+        + (o.deliveryDate ? '<div class="order-deliver">Deliver ' + escapeHtml(fmtDateLong(o.deliveryDate)) + '</div>' : '')
+        + '<div class="order-arrived">' + escapeHtml(status(o)) + '</div>'
+        + '</div></div>'
+        + '<ul class="item-list">' + f.lines.map(it => '<li><span>' + escapeHtml(it.description || '') + '</span><span class="item-qty">' + escapeHtml(String(it.qty == null ? '' : it.qty)) + ' ' + escapeHtml(it.unit || '') + '</span></li>').join('') + '</ul>'
+        + '</div>';
+    }).join('');
+    if (!found.length) html = '<p class="prep-meta">Not found on the board or in today\'s / yesterday\'s printed and completed orders. It may be on an order finished earlier — search Data History by delivery date.</p>';
+    else if (expected && lineCount < expected) html += '<p class="prep-meta">' + (expected - lineCount) + ' more line(s) are on orders finished before yesterday — search Data History by delivery date to see those.</p>';
+    const body = document.getElementById('prep-info-body');
+    body.innerHTML = html;
+    body.querySelectorAll('[data-review-open]').forEach(card => {
+      card.onclick = () => {
+        const f = found[Number(card.getAttribute('data-review-open'))];
+        if (!f) return;
+        const prod = (f.order.items || []).some(it => it.department === 'Production') && !(f.order.items || []).some(it => it.department === 'Packing');
+        openViewModal(f.order, prod ? 'Production' : 'Packing');
+      };
+    });
   });
 }
 
