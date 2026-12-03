@@ -1115,7 +1115,6 @@
     <button class="admin-tab" data-tab="products">Products</button>
     <button class="admin-tab" data-tab="shifts">Shifts</button>
     <button class="admin-tab" data-tab="customer-shelf-life">Customer Shelf Life</button>
-    <button class="admin-tab" data-tab="label-batch-size">Label Batch Size</button>
     <button class="admin-tab" data-tab="prep">Prep</button>
     <button class="admin-tab" data-tab="packers">Packers</button>
     <button class="admin-tab" data-tab="kitchen-managers">Kitchen Managers</button>
@@ -1190,34 +1189,6 @@
       <input type="number" id="new-customer-shelf-life-days" min="1" step="1" placeholder="e.g. 3">
     </div>
     <button class="btn-primary" id="add-customer-shelf-life-btn">Add override</button>
-  </div>
-
-  <!-- Shane's request (2026-09-18): a specific customer can want a specific
-       product packed onto labels in smaller batches than the usual multiples
-       of 10 (e.g. batches of 1 or 5) - this is a per-customer-AND-product
-       rule, so unlike Customer Shelf Life above the key here is a PAIR
-       (customer + product), not just the customer. Everything not listed
-       here still prints in the normal batches of 10, automatically - no
-       change to the order tiles themselves, per Shane's own worry about
-       tile clutter. -->
-  <div class="admin-panel hidden" id="tab-label-batch-size">
-    <h3>Label Batch Size</h3>
-    <p style="color:var(--muted);font-size:14px;">Every Production label normally batches a line item in multiples of 10 (e.g. a 95kg line prints nine 10kg labels plus one 5kg remainder label). Add an override here only for a customer + product combination that's specifically asked for a different batch size - everything else keeps using the normal batches of 10.</p>
-    <div id="label-batch-size-admin-list"></div>
-    <div class="field" style="margin-top:16px;">
-      <label>Add an override</label>
-      <input type="text" id="new-label-batch-size-customer" placeholder="Customer name, exactly as it appears on Sage orders">
-    </div>
-    <div class="field">
-      <label>Product</label>
-      <input type="text" id="new-label-batch-size-product" list="label-batch-size-product-options" placeholder="e.g. Potato Large - *   (or pick one product below)">
-      <datalist id="label-batch-size-product-options"></datalist>
-    </div>
-    <div class="field">
-      <label>Batch size</label>
-      <input type="number" id="new-label-batch-size-size" min="1" step="1" placeholder="e.g. 1 or 5">
-    </div>
-    <button class="btn-primary" id="add-label-batch-size-btn">Add override</button>
   </div>
 
   <!-- Production PREP planning (PrepPlan.gs): which prepared items exist, which finished products
@@ -1454,7 +1425,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-02.2';
+const SITE_VERSION = '2026-12-03.1';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -3809,10 +3780,7 @@ const LABEL_LOGO_HTML = '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgA
 // business rule Shane gave, not (yet) something Settings exposes - easy to
 // promote to a Setting later if it needs to change or vary.
 const LABEL_BATCH_SIZE = 10;
-// batchSize defaults to the normal LABEL_BATCH_SIZE (10) but can be overridden
-// per customer+product (Shane's request, 2026-09-18 - Admin > Label Batch
-// Size) - see labelBatchSizeForItem below, which is what actually resolves
-// the override before calling this.
+// Admin > Label Batch Size (per customer+product overrides) was removed on 3 Dec 2026 (Shane: not used) - every label is 10.
 function computeLabelChunks(qty, batchSize) {
   const q = Number(qty) || 0;
   const b = Number(batchSize) || LABEL_BATCH_SIZE;
@@ -3822,19 +3790,6 @@ function computeLabelChunks(qty, batchSize) {
   const remainder = Math.round((q - fullCount * b) * 100) / 100;
   if (remainder > 0) chunks.push(remainder);
   return chunks;
-}
-
-// Per-customer-AND-product override of how many units go on one Production
-// label (Admin > Label Batch Size) - matched the same way as
-// shelfLifeDaysForOrder above: case-insensitively/trimmed, since Sage export
-// text is the only source of both the customer name and the item
-// description. Falls back to the normal LABEL_BATCH_SIZE (10) when no
-// override matches this exact customer+product pair.
-function labelBatchSizeForItem(order, item) {
-  const overrides = (boardData && boardData.settings.labelBatchSizeOverrides) || {};
-  const customerKey = String((order && order.customerName) || '').trim().toLowerCase();
-  const productKey = String((item && item.description) || '').trim().toLowerCase();
-  return Number(overrides[customerKey + '||' + productKey]) || LABEL_BATCH_SIZE;
 }
 
 // Fixed compliance text printed on every Production label, unchanged from
@@ -3890,7 +3845,7 @@ async function printProductionLabelsForOrder(order) {
 
   const labelsHtml = [];
   prodItems.forEach(it => {
-    computeLabelChunks(it.qty, labelBatchSizeForItem(order, it)).forEach(chunkQty => {
+    computeLabelChunks(it.qty, LABEL_BATCH_SIZE).forEach(chunkQty => {
       labelsHtml.push(`
         <div class="label-page">
           <div class="label-logo-row">${LABEL_LOGO_HTML}</div>
@@ -5931,26 +5886,6 @@ function loadAdminData(silent) {
     allShifts = data.shifts;
     renderShiftsAdmin(data.shifts);
     renderCustomerShelfLifeAdmin(data.customerShelfLife);
-    // BUG FIX 2026-09-22 (Shane: "Cannot read properties of undefined
-    // (reading 'length')" popping up the instant Admin opens): this used to
-    // pass data.labelBatchSize straight through. That's undefined whenever
-    // the LIVE Apps Script deployment is still running an older Code.gs that
-    // predates the Label Batch Size feature (index.html on GitHub Pages
-    // updates the moment it's pushed, but Code.gs only takes effect on the
-    // live Web App once a NEW deployment VERSION is pushed from the Apps
-    // Script editor - the classic mismatched-deploy gotcha elsewhere in this
-    // codebase's own comments) - the old getAdminData_ response simply has
-    // no labelBatchSize key at all. renderLabelBatchSizeAdmin(undefined)
-    // then threw immediately on list.length, which stopped this whole
-    // .then() callback dead - EVERY render call after this line (Packers,
-    // Kitchen Managers, Import Log, Needs Review, Products, Users, and every
-    // Settings field) silently never ran, since a thrown error mid-callback
-    // skips everything after it. Falling back to [] here matches how
-    // sheetToObjects_ already degrades a missing SHEET to an empty list on
-    // the backend - this does the same for a missing RESPONSE FIELD on the
-    // frontend, so an old-deployment mismatch just shows "no overrides yet"
-    // instead of breaking the entire Admin panel.
-    renderLabelBatchSizeAdmin(data.labelBatchSize || []);
     renderPackersAdmin(data.packers);
     renderKitchenManagersAdmin(data.kitchenManagers);
     renderHiddenCustomersAdmin(data.hiddenCustomers || []);
@@ -5959,7 +5894,7 @@ function loadAdminData(silent) {
     renderProductsList(data.products);
     renderUsersAdmin(data.users);
     // data.prep is missing when the live Apps Script is still on an older Code.gs - fall back to
-    // empty lists so the rest of Admin keeps working (same defensive pattern as labelBatchSize above).
+    // empty lists so the rest of Admin keeps working (same defensive pattern as the other lists here).
     renderPrepAdmin(data.prep || { items: [], map: [], settings: {} });
     document.getElementById('set-company').value = data.settings.CompanyName || '';
     document.getElementById('set-warn').value = data.settings.FlagWarningMinutes || 10;
@@ -6104,57 +6039,6 @@ function renderCustomerShelfLifeAdmin(list) {
       if (!confirm(`Delete the shelf life override for "${name}"? They'll go back to the default shelf life. This can't be undone.`)) return;
       btn.disabled = true;
       apiPost('deleteCustomerShelfLife', { customerName: name }).then(list => renderCustomerShelfLifeAdmin(list)).catch(err => { alert(err.message); btn.disabled = false; });
-    };
-  });
-}
-
-// Same override-list pattern as renderCustomerShelfLifeAdmin above, but the
-// identity is a (customer, product) PAIR - see LABEL_BATCH_SIZE_HEADERS'
-// comment in Code.gs for why. Every API call below sends both
-// customerName and productDescription so the backend can find the right row.
-function renderLabelBatchSizeAdmin(list) {
-  list = Array.isArray(list) ? list : []; // see the BUG FIX comment on renderShiftsAdmin above
-  const box = document.getElementById('label-batch-size-admin-list');
-  if (!list.length) { box.innerHTML = '<div class="log-row">No overrides yet — every Production label prints in the normal batches of 10.</div>'; return; }
-  box.innerHTML = list.map((r, i) => `
-    <div class="packer-row" data-idx="${i}">
-      <span>${escapeHtml(r.customerName)} <span style="color:var(--muted);">— ${escapeHtml(r.productDescription)}</span></span>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <input type="number" class="label-batch-size-input" data-idx="${i}" value="${r.batchSize}" min="1" step="1" style="width:60px;">
-        <span style="color:var(--muted);font-size:13px;">per label</span>
-        <button class="toggle ${r.active ? 'on' : ''}" data-idx="${i}" data-active="${r.active}"><span class="knob"></span></button>
-        <button class="icon-btn" style="background:#f3d6d6;color:#a11;width:32px;height:32px;font-size:14px;" data-delete-idx="${i}" title="Delete override">✕</button>
-      </div>
-    </div>`).join('');
-  // The customer/product pair for a row can contain characters that don't
-  // round-trip cleanly through an HTML data-attribute, so look each row's
-  // identity up from the same `list` array by index rather than encoding it
-  // into the DOM.
-  box.querySelectorAll('.label-batch-size-input').forEach(input => {
-    const commit = () => {
-      const r = list[Number(input.getAttribute('data-idx'))];
-      const batchSize = Number(input.value);
-      if (!batchSize || batchSize < 1) { alert('Batch size must be a positive number.'); return; }
-      input.disabled = true;
-      apiPost('setLabelBatchSizeSize', { customerName: r.customerName, productDescription: r.productDescription, batchSize: batchSize }).then(list => renderLabelBatchSizeAdmin(list)).catch(err => { alert(err.message); input.disabled = false; });
-    };
-    input.addEventListener('blur', commit);
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
-  });
-  box.querySelectorAll('.toggle').forEach(btn => {
-    btn.onclick = () => {
-      const r = list[Number(btn.getAttribute('data-idx'))];
-      const nowActive = btn.getAttribute('data-active') !== 'true';
-      btn.disabled = true;
-      apiPost('setLabelBatchSizeActive', { customerName: r.customerName, productDescription: r.productDescription, active: nowActive }).then(list => renderLabelBatchSizeAdmin(list)).catch(err => { alert(err.message); btn.disabled = false; });
-    };
-  });
-  box.querySelectorAll('[data-delete-idx]').forEach(btn => {
-    btn.onclick = () => {
-      const r = list[Number(btn.getAttribute('data-delete-idx'))];
-      if (!confirm(`Delete the label batch size override for "${r.customerName}" / "${r.productDescription}"? Its labels will go back to the normal batches of 10. This can't be undone.`)) return;
-      btn.disabled = true;
-      apiPost('deleteLabelBatchSize', { customerName: r.customerName, productDescription: r.productDescription }).then(list => renderLabelBatchSizeAdmin(list)).catch(err => { alert(err.message); btn.disabled = false; });
     };
   });
 }
@@ -6531,19 +6415,6 @@ function renderProductsList(products) {
   if (typeof refreshPrepProductOptions_ === 'function') refreshPrepProductOptions_();
   document.getElementById('products-count').textContent = products.length;
   renderProductsListFiltered();
-  // Feed the Label Batch Size admin tab's product datalist (index.html,
-  // #tab-label-batch-size) - lets Shane pick from real product descriptions
-  // instead of free-typing one that has to match exactly (matching is
-  // case-insensitive/trimmed but not fuzzy). Duplicate descriptions across
-  // products are harmless in a <datalist>.
-  const labelBatchProductOptions = document.getElementById('label-batch-size-product-options');
-  if (labelBatchProductOptions) {
-    labelBatchProductOptions.innerHTML = allProducts
-      .map(p => p.description)
-      .filter(Boolean)
-      .map(d => '<option value="' + escapeHtml(d) + '"></option>')
-      .join('');
-  }
 }
 
 function renderProductsListFiltered() {
@@ -6765,7 +6636,7 @@ function wireStaticEvents() {
       if (tab.getAttribute('data-tab') === 'speed') setTimeout(loadSpeedLog_, 0);
       document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
-      ['import', 'products', 'shifts', 'customer-shelf-life', 'label-batch-size', 'prep', 'packers', 'kitchen-managers', 'hidden-customers', 'users', 'settings', 'speed'].forEach(name => {
+      ['import', 'products', 'shifts', 'customer-shelf-life', 'prep', 'packers', 'kitchen-managers', 'hidden-customers', 'users', 'settings', 'speed'].forEach(name => {
         document.getElementById('tab-' + name).classList.toggle('hidden', name !== tab.getAttribute('data-tab'));
       });
     };
@@ -6829,29 +6700,6 @@ function wireStaticEvents() {
       nameInput.value = '';
       daysInput.value = '';
       renderCustomerShelfLifeAdmin(list);
-    }).catch(err => alert(err.message)).finally(() => {
-      btn.disabled = false;
-      btn.textContent = 'Add override';
-    });
-  };
-
-  document.getElementById('add-label-batch-size-btn').onclick = () => {
-    const customerInput = document.getElementById('new-label-batch-size-customer');
-    const productInput = document.getElementById('new-label-batch-size-product');
-    const sizeInput = document.getElementById('new-label-batch-size-size');
-    const customerName = customerInput.value.trim();
-    const productDescription = productInput.value.trim();
-    const batchSize = Number(sizeInput.value);
-    if (!customerName || !productDescription) return;
-    if (!batchSize || batchSize < 1) { alert('Batch size must be a positive number.'); return; }
-    const btn = document.getElementById('add-label-batch-size-btn');
-    btn.disabled = true;
-    btn.textContent = 'Adding…';
-    apiPost('addLabelBatchSize', { customerName: customerName, productDescription: productDescription, batchSize: batchSize }).then(list => {
-      customerInput.value = '';
-      productInput.value = '';
-      sizeInput.value = '';
-      renderLabelBatchSizeAdmin(list);
     }).catch(err => alert(err.message)).finally(() => {
       btn.disabled = false;
       btn.textContent = 'Add override';
