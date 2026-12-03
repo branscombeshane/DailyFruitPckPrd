@@ -963,7 +963,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px;color:var(--muted);">
         <span id="history-wide-label">Searching all days…</span>
         <select id="history-wide-days" style="padding:4px 6px;border:2px solid var(--line);border-radius:8px;font-size:13px;">
-          <option value="14">last 2 weeks</option><option value="30">last 30 days</option><option value="90">last 90 days</option>
+          <option value="7">last week</option><option value="14">last 2 weeks</option><option value="30">last 30 days</option>
         </select>
       </div>
       <div id="history-wide-list" style="margin-top:8px;"></div>
@@ -1549,7 +1549,8 @@ function applyHistorySearchFilter() {
 
 // 3 Dec 2026 (Shane: "a delivery date and a completed date make it confusing which day to pick - can the search spread over
 // a few days?"): typing in the Data History search box also asks the server (searchOrders) for every order with that
-// invoice number / customer over the last 2 weeks (or 30 / 90 days) and shows them above the day's lists, each with its
+// invoice number / customer over the last week (Shane 3 Dec 2026: issues come up on the day or the day either side; 2 weeks / 30 days
+// on request) and up to a week ahead and shows them above the day's lists, each with its
 // delivery, arrived, slip-printed and completed dates. The day's own lists are still filtered as before.
 let historyWideTimer = null, historyWideSeq = 0, historyWideOrders = [];
 function scheduleHistoryWideSearch_() {
@@ -1565,7 +1566,7 @@ function scheduleHistoryWideSearch_() {
 function runHistoryWideSearch_() {
   const q = historySearchQuery.trim();
   if (q.length < 2) return;
-  const days = document.getElementById('history-wide-days').value || '14';
+  const days = document.getElementById('history-wide-days').value || '7';
   const seq = ++historyWideSeq;
   document.getElementById('history-wide-label').textContent = '⏳ Searching all days for "' + q + '"…';
   apiGet('searchOrders', { q: q, days: days }, { silent: true }).then(r => {
