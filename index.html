@@ -1127,6 +1127,13 @@
   <div class="admin-panel" id="tab-import">
     <h3>Orders imported from Sage</h3>
     <p style="color:var(--muted);font-size:14px;">Orders come in from Sage automatically every 10 minutes. (The CSV upload was removed with the move to the new server, Shane 1 Dec 2026.)</p>
+    <h3 style="margin-top:18px;">Check an invoice</h3>
+    <p style="color:var(--muted);font-size:14px;">An order missing from the board? Type its invoice number: this shows what the app and Sage have for it and why it is (or isn't) on the board.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <input type="text" id="check-invoice-input" placeholder="e.g. DFV0015471" style="flex:1;min-width:160px;max-width:260px;text-transform:uppercase;">
+      <button class="btn-primary" id="check-invoice-btn" style="width:auto;">🔍 Check</button>
+    </div>
+    <div id="check-invoice-result" style="margin-top:10px;"></div>
     <h3 style="margin-top:18px;">Recent imports</h3>
     <div id="import-log-list" style="max-height:200px;overflow-y:auto;"></div>
   </div>
@@ -1425,7 +1432,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-03.1';
+const SITE_VERSION = '2026-12-03.2';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -6393,6 +6400,57 @@ function openNeedsReviewOrders_(code, desc, expected, btn) {
   });
 }
 
+// Admin > Import log > Check an invoice (3 Dec 2026, DFV0015471 "not on the board"): server checkInvoice reads what the app
+// and Sage have for one invoice number and says why; "Bring it onto the board" (importInvoiceNow) only when the server says
+// it is safe (never reopens a finished, archived or dispatched order).
+function checkInvoice_() {
+  const input = document.getElementById('check-invoice-input');
+  const out = document.getElementById('check-invoice-result');
+  const btn = document.getElementById('check-invoice-btn');
+  const ref = String(input.value || '').trim().toUpperCase();
+  if (!ref) { out.innerHTML = '<p class="prep-meta">Type an invoice number first.</p>'; return; }
+  out.innerHTML = '<p class="prep-meta">⏳ Checking ' + escapeHtml(ref) + ' in the app and in Sage…</p>';
+  btn.disabled = true;
+  apiGet('checkInvoice', { ref: ref }, { timeoutMs: 90000, loadingLabel: 'Checking ' + ref + '…' }).then(c => {
+    btn.disabled = false;
+    out.innerHTML = checkInvoiceHtml_(c);
+    const imp = document.getElementById('check-invoice-import-btn');
+    if (imp) imp.onclick = () => {
+      imp.disabled = true; imp.textContent = '⏳ Bringing it onto the board…';
+      apiPost('importInvoiceNow', { ref: c.ref }, { timeoutMs: 90000 }).then(r => {
+        out.innerHTML = '<div class="result-box ' + (r.imported ? 'success' : 'error') + '">' + escapeHtml(r.result || '') + '</div>';
+        if (r.imported) loadBoard(false);
+      }).catch(err => { imp.disabled = false; imp.textContent = 'Bring it onto the board'; alert(err.message || String(err)); });
+    };
+  }).catch(err => {
+    btn.disabled = false;
+    out.innerHTML = '<div class="result-box error">' + escapeHtml(err.message || String(err)) + '</div>';
+  });
+}
+function checkInvoiceHtml_(c) {
+  const row = (k, v) => v === '' || v === null || v === undefined ? '' : '<tr><th style="text-align:left;padding-right:10px;white-space:nowrap;">' + escapeHtml(k) + '</th><td>' + escapeHtml(String(v)) + '</td></tr>';
+  const when = v => v ? fmtTime(v) : '';
+  const orderTable = o => '<table class="prep-table" style="margin:6px 0 10px;">' + row('Customer', o.customerName) + row('Delivery', o.deliveryDate) + row('Business', o.business)
+    + row('Arrived', when(o.createdAt)) + row('Slip printed', o.printedAt ? when(o.printedAt) + (o.assignedTo ? ' — ' + o.assignedTo : '') : 'not yet')
+    + (o.productionLines ? row('Production', o.productionCompletedAt ? 'completed ' + when(o.productionCompletedAt) + (o.productionCompletedBy ? ' by ' + o.productionCompletedBy : '') : 'not completed') : '')
+    + row('Lines', o.lines + (o.productionLines ? ' (' + o.productionLines + ' Production)' : '')) + row('Hidden customer', o.hidden ? 'YES' : '') + row('Amended', o.amendedNote) + '</table>';
+  let h = '<div class="result-box" style="display:block;background:#fff;border:1px solid var(--line);"><div style="font-weight:700;font-size:16px;margin-bottom:6px;">' + escapeHtml(c.ref) + '</div>';
+  h += '<ul style="margin:0 0 8px 18px;padding:0;">' + (c.reasons || []).map(r => '<li style="margin-bottom:4px;">' + escapeHtml(r) + '</li>').join('') + '</ul>';
+  if (c.canImport) h += '<button class="btn-primary" id="check-invoice-import-btn" style="width:auto;margin:4px 0 10px;">Bring it onto the board</button>';
+  (c.live || []).forEach(o => { h += '<div style="font-weight:600;margin-top:8px;">In the live orders</div>' + orderTable(o); });
+  (c.archived || []).forEach(o => { h += '<div style="font-weight:600;margin-top:8px;">In the archive (finished)</div>' + orderTable(o); });
+  if (c.sage) {
+    const s = c.sage;
+    h += '<div style="font-weight:600;margin-top:8px;">In Sage (company ' + escapeHtml(String(s.companyId)) + ')</div><table class="prep-table" style="margin:6px 0 10px;">'
+      + row('Customer', s.customerName) + row('Invoice date', s.date) + row('Reference', s.reference) + row('Business', s.business)
+      + row('Created', s.created) + row('Last changed', s.modified) + row('Lines', s.usableLines + ' usable of ' + s.sageLines)
+      + row('Skip list', s.skippedCustomer ? 'YES' : '') + '</table>';
+    if ((s.items || []).length) h += '<ul class="item-list">' + s.items.map(i => '<li><span>' + escapeHtml(i.description || '') + '</span><span class="item-qty">' + escapeHtml(String(i.qty)) + '</span></li>').join('') + '</ul>';
+  }
+  if ((c.importLog || []).length) h += '<p class="prep-meta">Import log: ' + escapeHtml(c.importLog.map(l => when(l.importedAt) + ' (' + l.lines + ' lines)').join(', ')) + '</p>';
+  return h + '</div>';
+}
+
 // Every Admin write (classify / delete / import products / resync) answers with
 // the fresh Needs Review + Products lists, and the screen redraws from that
 // reply. If a reply ever arrives WITHOUT a products list (e.g. the live Web App
@@ -6630,6 +6688,8 @@ function wireStaticEvents() {
   });
 
   document.getElementById('speed-refresh-btn').onclick = loadSpeedLog_;
+  document.getElementById('check-invoice-btn').onclick = checkInvoice_;
+  document.getElementById('check-invoice-input').addEventListener('keydown', e => { if (e.key === 'Enter') checkInvoice_(); });
   document.getElementById('speed-csv-btn').onclick = speedCsv_;
   document.querySelectorAll('.admin-tab').forEach(tab => {
     tab.onclick = () => {
