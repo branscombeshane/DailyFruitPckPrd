@@ -959,6 +959,15 @@
 
   <div class="history-search-bar">
     <input type="search" id="history-search" class="order-search-input" placeholder="Search order # or customer…">
+    <div id="history-wide" class="hidden" style="margin-top:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px;color:var(--muted);">
+        <span id="history-wide-label">Searching all days…</span>
+        <select id="history-wide-days" style="padding:4px 6px;border:2px solid var(--line);border-radius:8px;font-size:13px;">
+          <option value="14">last 2 weeks</option><option value="30">last 30 days</option><option value="90">last 90 days</option>
+        </select>
+      </div>
+      <div id="history-wide-list" style="margin-top:8px;"></div>
+    </div>
   </div>
 
   <div id="history-completed-mode-sections">
@@ -1432,7 +1441,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-03.2';
+const SITE_VERSION = '2026-12-03.3';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -1532,9 +1541,69 @@ let historyDueOrders = [];
 let historySearchQuery = '';
 function applyHistorySearchFilter() {
   const q = historySearchQuery.trim().toLowerCase();
-  document.querySelectorAll('#history-view .order-card[data-search]').forEach(card => {
+  document.querySelectorAll('#history-view .order-card[data-search]:not([data-wide])').forEach(card => {
     const match = !q || card.getAttribute('data-search').includes(q);
     card.classList.toggle('search-hidden', !match);
+  });
+}
+
+// 3 Dec 2026 (Shane: "a delivery date and a completed date make it confusing which day to pick - can the search spread over
+// a few days?"): typing in the Data History search box also asks the server (searchOrders) for every order with that
+// invoice number / customer over the last 2 weeks (or 30 / 90 days) and shows them above the day's lists, each with its
+// delivery, arrived, slip-printed and completed dates. The day's own lists are still filtered as before.
+let historyWideTimer = null, historyWideSeq = 0, historyWideOrders = [];
+function scheduleHistoryWideSearch_() {
+  clearTimeout(historyWideTimer);
+  const q = historySearchQuery.trim();
+  const box = document.getElementById('history-wide');
+  if (!box) return;
+  if (q.length < 2) { historyWideSeq++; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  document.getElementById('history-wide-label').textContent = '⏳ Searching all days for "' + q + '"…';
+  historyWideTimer = setTimeout(runHistoryWideSearch_, 450);
+}
+function runHistoryWideSearch_() {
+  const q = historySearchQuery.trim();
+  if (q.length < 2) return;
+  const days = document.getElementById('history-wide-days').value || '14';
+  const seq = ++historyWideSeq;
+  document.getElementById('history-wide-label').textContent = '⏳ Searching all days for "' + q + '"…';
+  apiGet('searchOrders', { q: q, days: days }, { silent: true }).then(r => {
+    if (seq !== historyWideSeq) return;
+    historyWideOrders = (r && r.orders) || [];
+    renderHistoryWide_(q, r || {});
+  }).catch(err => {
+    if (seq !== historyWideSeq) return;
+    document.getElementById('history-wide-label').textContent = 'Could not search all days: ' + (err.message || err);
+    document.getElementById('history-wide-list').innerHTML = '';
+  });
+}
+function renderHistoryWide_(q, r) {
+  const list = historyWideOrders;
+  const span = r.from && r.to ? ' (' + fmtDateLong(r.from) + ' – ' + fmtDateLong(r.to) + ')' : '';
+  document.getElementById('history-wide-label').textContent = list.length
+    ? list.length + (r.more ? ' of ' + r.total : '') + ' order' + (list.length === 1 ? '' : 's') + ' with "' + q + '" on any day' + span + ' - tap one for details. Look in:'
+    : 'No order with "' + q + '" on any day' + span + '. Look further back:';
+  const line = (label, v) => v ? '<div class="order-arrived">' + label + ' ' + escapeHtml(v) + '</div>' : '';
+  document.getElementById('history-wide-list').innerHTML = list.map((o, i) => {
+    const status = o.productionCompletedAt ? '✅ Completed' : o.printedAt ? '📦 Slip printed' : '🆕 Not started';
+    return '<div class="order-card" data-wide="' + i + '" data-search="" style="cursor:pointer;margin-bottom:8px;">'
+      + '<div class="order-card-head"><div>'
+      + '<div class="order-ref">' + escapeHtml(o.sageRef || '') + ' <span style="font-weight:500;font-size:13px;color:var(--muted);">' + status + '</span></div>'
+      + '<div class="order-customer">' + escapeHtml(o.customerName || '') + '</div>'
+      + (o.deliveryDate ? '<div class="order-deliver">Deliver ' + escapeHtml(fmtDateLong(o.deliveryDate)) + '</div>' : '')
+      + line('Arrived', fmtTime(o.createdAt))
+      + line('Slip printed', o.printedAt ? fmtTime(o.printedAt) + (o.assignedTo ? ' — ' + o.assignedTo : '') : '')
+      + line('Completed', o.productionCompletedAt ? fmtTime(o.productionCompletedAt) + (o.productionCompletedBy ? ' — ' + o.productionCompletedBy : '') : '')
+      + '</div></div></div>';
+  }).join('');
+  document.querySelectorAll('#history-wide-list [data-wide]').forEach(card => {
+    card.onclick = () => {
+      const o = historyWideOrders[Number(card.getAttribute('data-wide'))];
+      if (!o) return;
+      const prod = (o.items || []).some(it => it.department === 'Production') && !(o.items || []).some(it => it.department === 'Packing');
+      openViewModal(o, prod ? 'Production' : 'Packing');
+    };
   });
 }
 
@@ -6867,7 +6936,9 @@ function wireStaticEvents() {
   document.getElementById('history-search').addEventListener('input', (e) => {
     historySearchQuery = e.target.value;
     applyHistorySearchFilter();
+    scheduleHistoryWideSearch_();
   });
+  document.getElementById('history-wide-days').onchange = runHistoryWideSearch_;
 
   document.getElementById('view-toggle-packing').onclick = () => setBoardView('packing');
   document.getElementById('view-toggle-production').onclick = () => setBoardView('production');
