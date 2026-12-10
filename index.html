@@ -1441,7 +1441,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-03.3';
+const SITE_VERSION = '2026-12-10.1';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -5416,7 +5416,7 @@ function revCardHtml_(key, title, n, unit, staffWord) {
     : n.pct >= 80 ? 'Tight - little room for problems' : 'On track';
   return `<div class="rev-card" data-rev="${key}">${revGaugeSvg_(n.pct)}<div class="rev-info">
     <div class="rev-title"><span style="white-space:nowrap;">${escapeHtml(title)}</span> <span class="rev-pct ${cls}">${n.pct === null ? '—' : n.pct + '%'}</span><span class="rev-msg ${cls}" style="font-size:12.5px;">${escapeHtml(msg)}</span></div>
-    <div>${fmt(n.work)} ${escapeHtml(unit)} left${n.dueToday ? ` <b class="rev-bad">(${fmt(n.dueToday)} due today)</b>` : ''} · ${n.onDuty} on duty${n.rosteredLater ? ' + ' + n.rosteredLater + ' later' : ''} · normal ${fmt(n.ratePerHour)} ${escapeHtml(unit)}/person/h</div></div></div>`;
+    <div>${fmt(n.work)} ${escapeHtml(unit)} left${n.dueToday ? ` <b class="rev-bad">(${fmt(n.dueToday)} due today)</b>` : ''} · ${n.onDuty} on duty${n.rosteredLater ? ' + ' + n.rosteredLater + ' later' : ''}${(n.onLeave || []).length ? ' · ' + n.onLeave.length + ' on leave' : ''} · normal ${fmt(n.ratePerHour)} ${escapeHtml(unit)}/person/h</div></div></div>`;
 }
 function renderRev_() {
   const html = !prepCanManage_() ? '' : (revData
@@ -5439,6 +5439,11 @@ function openRevDetail_(key) {
   const hm = v => v ? String(v).slice(11, 16) : '';
   const people = n.people.map(p => ({ name: p.name, dept: p.department, status: p.status, arrived: p.arrived ? hm(p.arrived) : 'starts ' + hm(p.shiftStart), end: p.shiftEnd ? hm(p.shiftEnd) + (p.overtime ? ' (overtime)' : '') : 'no shift', left: p.hoursLeft }));
   const notIn = (n.notIn || []).map(p => ({ name: p.name, dept: p.department, start: hm(p.shiftStart), end: hm(p.shiftEnd) }));
+  // 10 Dec 2026 (Shane): who is on leave today (Financials leave records) - shown, not counted
+  const MON_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dm = v => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? Number(m[3]) + ' ' + MON_[Number(m[2]) - 1] : ''; };
+  const onLeave = (n.onLeave || []).map(p => ({ name: p.name, dept: p.department, type: p.leaveType,
+    dates: !p.from || p.from === p.to ? (dm(p.from) || 'today') : dm(p.from) + ' – ' + dm(p.to) }));
   const orders = n.orders.map(o => ({ ref: o.sageRef, customer: o.customer, deliver: o.deliveryDate ? fmtDateLong(o.deliveryDate) : '', due: o.dueToday ? 'DUE TODAY' : '', owner: o.owner, kg: o.kgLeft }));
   const rates = d.rates || {};
   const rateLine = ['Veg Day', 'Veg Night'].map(dep => { const r = rates[dep] || {}; return dep + ': ' + (key === 'kitchen' ? (Math.round((r.kgPerKitchenHour || 0) * 10) / 10) + ' kg per kitchen person per hour (' + (r.kg || 0) + ' kg' + (r.prepKg ? ', of which ' + r.prepKg + ' kg prep stock' : '') + ' / ' + (r.kitchenHours || 0) + ' h)' : (Math.round((r.ordersPerPackerHour || 0) * 10) / 10) + ' orders per packer per hour (' + (r.orders || 0) + ' orders / ' + (r.packerHours || 0) + ' h)'); }).join(' · ');
@@ -5447,6 +5452,8 @@ function openRevDetail_(key) {
   document.getElementById('prep-info-body').innerHTML =
     '<h3 style="margin:10px 0 4px;">On duty (' + n.onDuty + ') and coming in later today (' + n.rosteredLater + ')</h3>' + t([['name', 'Name'], ['dept', 'Department'], ['status', 'Status'], ['arrived', 'Clocked in'], ['end', 'Shift ends'], ['left', 'Hours counted', 1]], people)
     + (notIn.length ? '<h3 style="margin:14px 0 4px;">Shift started, not clocked in (' + notIn.length + ') - not counted</h3>' + t([['name', 'Name'], ['dept', 'Department'], ['start', 'Shift start'], ['end', 'Shift end']], notIn) : '')
+    + (n.onLeave ? '<h3 style="margin:14px 0 4px;">On leave today (' + onLeave.length + ') - not counted</h3>' + (onLeave.length ? t([['name', 'Name'], ['dept', 'Department'], ['type', 'Leave'], ['dates', 'Dates']], onLeave)
+      : '<p class="prep-meta">Nobody on leave today.</p>') + '<p class="prep-meta" style="margin-top:2px;">Only leave captured in Staff Management (Financials) shows here: someone off sick who has not been captured yet still counts as coming in until their shift starts (then they show under not clocked in).</p>' : '')
     + '<h3 style="margin:14px 0 4px;">Work counted (' + orders.length + ' orders)</h3>'
     + t(key === 'kitchen' ? [['ref', 'Invoice'], ['customer', 'Customer'], ['deliver', 'Delivery'], ['due', ''], ['owner', 'Split owner'], ['kg', 'kg left', 1]] : [['ref', 'Invoice'], ['customer', 'Customer'], ['deliver', 'Delivery'], ['due', ''], ['owner', 'Split owner']], orders)
     + '<p class="prep-meta" style="margin-top:12px;">How it works: work left = open orders packed today or earlier' + (key === 'kitchen' ? ' (production kg not yet done, lines sold by the kg)' : ' (slips not yet printed)')
