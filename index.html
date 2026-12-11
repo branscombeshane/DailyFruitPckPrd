@@ -501,6 +501,25 @@
     body[data-print-target="report"] #print-report .pr-table th,body[data-print-target="report"] #print-report .pr-table td{padding:2px 5px;border-bottom:1px solid #bbb;}
     body[data-print-target="report"] #print-report .pr-table tr{break-inside:avoid;}
     body[data-print-target="report"] #print-report .pr-tick{display:inline-block;width:11px;height:11px;border:1px solid #000;}
+    /* COA certificate (11 Dec 2026): A4, Daily Fruit logo, filled in by hand where the app has no results */
+    html:has(body[data-print-target="report"]),body[data-print-target="report"]{background:#fff!important;}
+    #print-report .coa-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px;}
+    #print-report .coa-head img{height:52px;}
+    #print-report .coa-title{font-size:19px;font-weight:800;letter-spacing:.5px;text-align:right;}
+    #print-report .coa-no{font-size:10.5px;text-align:right;margin-top:2px;}
+    #print-report .coa-grid{width:100%;border-collapse:collapse;margin:0 0 12px;font-size:11px;}
+    #print-report .coa-grid td{border:1px solid #888;padding:4px 6px;vertical-align:top;}
+    #print-report .coa-grid td.k{width:17%;font-weight:700;background:#f2f2f2;}
+    #print-report h2{font-size:12.5px;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.4px;}
+    #print-report .coa-tbl{width:100%;border-collapse:collapse;font-size:10.5px;}
+    #print-report .coa-tbl th{background:#f2f2f2;text-align:left;}
+    #print-report .coa-tbl th,#print-report .coa-tbl td{border:1px solid #888;padding:3px 5px;vertical-align:top;}
+    #print-report .coa-tbl td.num,#print-report .coa-tbl th.num{text-align:right;white-space:nowrap;}
+    #print-report .coa-tbl td.box{text-align:center;width:9%;}
+    #print-report .coa-tbl tr{break-inside:avoid;}
+    #print-report .coa-sign{display:flex;gap:18px;margin-top:18px;font-size:11px;}
+    #print-report .coa-sign div{flex:1;border-top:1px solid #000;padding-top:3px;margin-top:26px;}
+    #print-report .coa-foot{margin-top:14px;font-size:9.5px;color:#333;}
     body[data-print-target="slip"] #print-slip{
       display:block;position:absolute;top:0;left:0;
       width:80mm;padding:3.5mm 4mm;
@@ -1107,6 +1126,7 @@
     <div class="assigned-strip" id="view-modal-assigned"></div>
     <ul class="item-list" id="view-modal-items"></ul>
     <div class="modal-actions">
+      <button class="btn-secondary hidden" id="view-coa-btn" style="flex:1;margin-top:0;">📄 COA certificate</button>
       <button class="btn-cancel" id="view-close-btn" style="flex:1;">Close</button>
     </div>
   </div>
@@ -1440,7 +1460,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-11.1';
+const SITE_VERSION = '2026-12-11.2';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -2603,6 +2623,7 @@ function renderBoard() {
       <div class="card-actions">
         <button class="btn-secondary" data-reprint="${o.orderId}">🖨 Reprint</button>
         ${isBlendid_() ? '' : `<button class="btn-secondary" data-print-packing-labels="${o.orderId}">🏷 Labels</button>`}
+        ${coaBtnHtml_(o)}
       </div>
     </div>`).join('');
 
@@ -3689,6 +3710,7 @@ function renderProductionBoard() {
       <div class="card-actions" style="margin-top:8px;">
         <button class="btn-secondary" data-prod-reprint-slip="${o.orderId}">🖨 Slip</button>
         <button class="btn-secondary" data-prod-reprint-labels="${o.orderId}">🏷 Labels</button>
+        ${coaBtnHtml_(o)}
       </div>
     </div>`).join('');
 
@@ -5824,6 +5846,90 @@ function renderPrepScheduleAdmin_(rules) {
 
 // "Day=2, Night=1" <-> one number box per shift
 
+/* ===================== COA CERTIFICATE (11 Dec 2026) ===================== */
+// Shane: customers flagged "requires COA" in Sage (customer Text Field 2 = Yes; the importer writes "⚠ REQUIRES COA" into
+// the order notes) get a COA certificate to print on A4 with the Daily Fruit logo; "Save as PDF" in the print window gives
+// the PDF. The app holds no lab or quality results, so the quality checks are ticked and signed by hand - nothing on the
+// page claims a test was done. Batch numbers, produced and best-before dates are the same as on the order's labels.
+const COA_ORDERS_ = {};
+function orderNeedsCoa_(o) {
+  return !!o && !isBlendid_() && (o.requiresCoa === true || /REQUIRES COA/i.test(String(o.notes || '')));
+}
+function coaBtnHtml_(o) {
+  if (!orderNeedsCoa_(o)) return '';
+  COA_ORDERS_[o.orderId] = o;
+  return `<button class="btn-secondary" data-print-coa="${escapeHtml(String(o.orderId))}">📄 COA</button>`;
+}
+document.addEventListener('click', e => {
+  const btn = e.target && e.target.closest && e.target.closest('[data-print-coa]');
+  if (!btn) return;
+  e.stopPropagation(); e.preventDefault();
+  const o = COA_ORDERS_[btn.getAttribute('data-print-coa')];
+  if (o) printCoaForOrder_(o, btn);
+}, true);
+function coaDate_(dateStr) { // '2026-12-13' -> '13 Dec 2026' (a certificate needs the year)
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || ''));
+  return m ? Number(m[3]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1] : '';
+}
+async function coaBatchNo_(order, field, action) {
+  if (order[field]) return order[field];
+  try { const res = await apiPost(action, { orderId: order.orderId }); return (res && res.batchNo) || ''; } catch (err) { return ''; }
+}
+async function printCoaForOrder_(order, btn) {
+  const items = (order.items || []).filter(it => it.department === 'Production' || it.department === 'Packing');
+  if (!items.length) { alert('This order has no items to put on a COA.'); return; }
+  const oldLabel = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing COA…'; }
+  try {
+    const hasProd = items.some(it => it.department === 'Production'), hasPack = items.some(it => it.department === 'Packing');
+    const prodBatch = hasProd ? await coaBatchNo_(order, 'productionBatchNo', 'getProductionBatchNo') : '';
+    const packBatch = hasPack ? await coaBatchNo_(order, 'packingBatchNo', 'getPackingBatchNo') : '';
+    const produced = order.deliveryDate || dateOnlyStr(new Date());
+    const bestBefore = addDaysStr(produced, shelfLifeDaysForOrder(order));
+    const refM = /Ref:\s*([^·]+)/i.exec(String(order.notes || ''));
+    const custRef = refM ? refM[1].trim() : '';
+    const blank = '<span style="display:inline-block;min-width:70px;border-bottom:1px solid #000;">&nbsp;</span>';
+    const rows = items.map(it => `<tr><td>${escapeHtml(it.productCode ? it.productCode + ' - ' : '')}${escapeHtml(it.description || '')}</td>
+      <td class="num">${escapeHtml(formatQty(Number(it.qty) || 0))}</td><td>${escapeHtml(it.unit || '')}</td>
+      <td>${(it.department === 'Production' ? prodBatch : packBatch) ? escapeHtml(it.department === 'Production' ? prodBatch : packBatch) : blank}</td>
+      <td>${escapeHtml(coaDate_(produced))}</td><td>${escapeHtml(coaDate_(bestBefore))}</td></tr>`).join('');
+    const checks = [['Appearance', 'Fresh, firm and typical of the product; no decay, mould or bruising'],
+      ['Colour', 'Typical of the product'], ['Odour and taste', 'Fresh; no off odours'], ['Foreign matter', 'None present'],
+      ['Packaging and labelling', 'Clean, intact, labelled with batch number and dates'],
+      ['Product temperature at dispatch', '≤ 5 °C &nbsp;&nbsp; measured: ______ °C']];
+    const html = `<div class="coa-head"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit">
+        <div><div class="coa-title">CERTIFICATE OF ANALYSIS</div><div class="coa-no">Certificate no. COA-${escapeHtml(order.sageRef)}</div></div></div>
+      <table class="coa-grid">
+        <tr><td class="k">Supplier</td><td>${escapeHtml(LABEL_FIXED_TEXT.address)}</td><td class="k">Date issued</td><td>${escapeHtml(coaDate_(dateOnlyStr(new Date())))}</td></tr>
+        <tr><td class="k">Customer</td><td>${escapeHtml(order.customerName || '')}</td><td class="k">Invoice no.</td><td>${escapeHtml(order.sageRef)}</td></tr>
+        <tr><td class="k">Customer ref.</td><td>${custRef ? escapeHtml(custRef) : '&nbsp;'}</td><td class="k">Delivery date</td><td>${order.deliveryDate ? escapeHtml(coaDate_(order.deliveryDate)) : '&nbsp;'}</td></tr>
+      </table>
+      <h2>Products supplied</h2>
+      <table class="coa-tbl"><tr><th>Product</th><th class="num">Qty</th><th>Unit</th><th>Batch no.</th><th>Produced</th><th>Best before</th></tr>${rows}</table>
+      <p style="font-size:10.5px;margin:6px 0 0;">Storage: ${escapeHtml(LABEL_FIXED_TEXT.refrigeration)}.</p>
+      <h2>Quality check at dispatch</h2>
+      <table class="coa-tbl"><tr><th>Parameter</th><th>Specification</th><th class="box">Pass</th><th class="box">Fail</th></tr>
+        ${checks.map(c => `<tr><td>${escapeHtml(c[0])}</td><td>${c[1]}</td><td class="box">☐</td><td class="box">☐</td></tr>`).join('')}</table>
+      <p style="font-size:10.5px;margin:10px 0 0;">Comments: ______________________________________________________________________________________</p>
+      <p style="font-size:10.5px;margin:10px 0 0;">The products above were checked before dispatch and conform to the specification unless marked otherwise.</p>
+      <div class="coa-sign"><div>Checked by (name)</div><div>Signature</div><div>Date and time</div></div>
+      <div class="coa-foot">Printed ${escapeHtml(fmtDateTimeFull(new Date()))}${userName ? ' by ' + escapeHtml(userName) : ''} · Daily Fruit Packing &amp; Production</div>`;
+    const el = document.getElementById('print-report');
+    el.innerHTML = html;
+    const img = el.querySelector('img');
+    try { if (img && img.decode) await img.decode(); } catch (e) { /* print anyway */ }
+    document.getElementById('print-page-style').textContent = '@page{ size:A4; margin:14mm; }';
+    document.body.setAttribute('data-print-target', 'report');
+    const oldTitle = document.title;
+    document.title = 'COA ' + order.sageRef; // the PDF's file name when saved from the print window
+    const restore = () => { document.title = oldTitle; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    setTimeout(() => { window.print(); setTimeout(restore, 1000); }, 150);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel; }
+  }
+}
+
 /* ===================== VIEW MODAL ===================== */
 function openViewModal(order, primaryDept) {
   const primary = primaryDept || 'Packing';
@@ -5869,6 +5975,9 @@ function openViewModal(order, primaryDept) {
   }
   document.getElementById('view-modal-assigned').innerHTML = assignedHtml;
   document.getElementById('view-modal-items').innerHTML = itemListHtml(order.items, primary);
+  const coaBtn = document.getElementById('view-coa-btn');
+  coaBtn.classList.toggle('hidden', !orderNeedsCoa_(order));
+  coaBtn.onclick = () => printCoaForOrder_(order);
   document.getElementById('view-modal').classList.remove('hidden');
 }
 function closeViewModal() { document.getElementById('view-modal').classList.add('hidden'); }
