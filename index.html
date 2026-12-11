@@ -1460,7 +1460,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-11.2';
+const SITE_VERSION = '2026-12-11.3';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -5895,8 +5895,7 @@ async function printCoaForOrder_(order, btn) {
       <td>${escapeHtml(coaDate_(produced))}</td><td>${escapeHtml(coaDate_(bestBefore))}</td></tr>`).join('');
     const checks = [['Appearance', 'Fresh, firm and typical of the product; no decay, mould or bruising'],
       ['Colour', 'Typical of the product'], ['Odour and taste', 'Fresh; no off odours'], ['Foreign matter', 'None present'],
-      ['Packaging and labelling', 'Clean, intact, labelled with batch number and dates'],
-      ['Product temperature at dispatch', '≤ 5 °C &nbsp;&nbsp; measured: ______ °C']];
+      ['Packaging and labelling', 'Clean, intact, labelled with batch number and dates']]; // temperature line removed 11 Dec 2026 (Shane)
     const html = `<div class="coa-head"><img src="icons/daily-fruit-logo.png" alt="Daily Fruit">
         <div><div class="coa-title">CERTIFICATE OF ANALYSIS</div><div class="coa-no">Certificate no. COA-${escapeHtml(order.sageRef)}</div></div></div>
       <table class="coa-grid">
