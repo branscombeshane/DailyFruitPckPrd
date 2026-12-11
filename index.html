@@ -771,7 +771,6 @@
       <button class="view-toggle-btn hidden" data-view="dashboard" id="view-toggle-dashboard">Dashboard</button>
       <button class="view-toggle-btn hidden" data-view="history" id="view-toggle-history">Data History</button>
     </div>
-    <button class="pill-btn hidden" id="biz-switch-btn" title="Switch business"></button>
     <span class="pill-btn" id="topbar-user-label"></span>
     <button class="icon-btn" id="logout-btn" title="Log out">⎋</button>
     <button class="icon-btn hidden" id="admin-gear-btn" title="Admin">⚙</button>
@@ -1441,7 +1440,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-10.1';
+const SITE_VERSION = '2026-12-11.1';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -1479,9 +1478,11 @@ let userPin = sessionStorage.getItem('df_user_pin') || '';
 let userRole = sessionStorage.getItem('df_user_role') || '';
 let userShift = sessionStorage.getItem('df_user_shift') || '';
 // Business (27 Nov 2026): '' = Daily Fruit, 'Blendid' = Blendid. Fixed by the login; an Admin picks it after signing in
-// and can switch from the top bar. Sent on every request as userBusiness (the server ignores it for non-Admins).
+// (Admin: by the address since 27 Nov; the top-bar switch was removed 11 Dec). Sent on every request as userBusiness.
 let userBusiness = sessionStorage.getItem('df_user_business') || '';
 let canSwitchBusiness = sessionStorage.getItem('df_can_switch_business') === '1';
+// 11 Dec 2026: an Admin left switched to Blendid on this address (before the switch was removed) comes back to Daily Fruit.
+if (userRole === 'Admin' && userBusiness === 'Blendid' && !window.SITE_BLENDID) { userBusiness = ''; sessionStorage.setItem('df_user_business', ''); }
 function isBlendid_() { return userBusiness === 'Blendid'; }
 function businessName_() { return isBlendid_() ? 'Blendid' : ((boardData && boardData.settings && boardData.settings.companyName) || 'Daily Fruit'); } // '' = no shift restriction (sees/is seen by everyone) - see shiftVisible_ in Code.gs
 let printedDate = todayDateStr(); // date shown in the "Printed" section - defaults to today
@@ -1979,7 +1980,8 @@ function submitLogin() {
     const shiftNames = res.data.shiftNames || [];
     if (userRole === 'Admin' && canSwitchBusiness) {
       // 27 Nov 2026 (Shane): the address decides - ops.blendid.co.za = Blendid, pckprd.dailyfruit.co.za = Daily Fruit.
-      // No "Which business?" question; the top-bar ⇄ switch still swaps for a look at the other one.
+      // No "Which business?" question. 11 Dec 2026 (Shane): the top-bar ⇄ Blendid switch is gone - Blendid has its own
+      // site and logins (ops.blendid.co.za).
       userBusiness = window.SITE_BLENDID ? 'Blendid' : '';
       sessionStorage.setItem('df_user_business', userBusiness);
       selectLoginShift('');
@@ -2017,31 +2019,6 @@ function showShiftSelectScreen(shiftNames) {
     grid.appendChild(btn);
   });
   document.getElementById('shift-select-screen').classList.remove('hidden');
-}
-// Admin only (27 Nov 2026): Daily Fruit or Blendid, once Blendid has a shift or a login. Same tap-tile screen.
-function showBusinessSelectScreen_() {
-  document.getElementById('shift-select-heading').textContent = 'Which business?';
-  const grid = document.getElementById('shift-select-grid');
-  grid.innerHTML = '';
-  [['', 'Daily Fruit'], ['Blendid', 'Blendid']].forEach(b => {
-    const btn = document.createElement('button');
-    btn.className = 'packer-tile';
-    btn.textContent = b[1];
-    btn.onclick = () => { userBusiness = b[0]; sessionStorage.setItem('df_user_business', userBusiness); selectLoginShift(''); };
-    grid.appendChild(btn);
-  });
-  document.getElementById('shift-select-screen').classList.remove('hidden');
-}
-// Admin top-bar switch: drops this business's board and loads the other one.
-function switchBusiness_() {
-  userBusiness = isBlendid_() ? '' : 'Blendid';
-  sessionStorage.setItem('df_user_business', userBusiness);
-  boardData = null;
-  printedHistoryOrders = [];
-  try { localStorage.removeItem(BOARD_LOCAL_CACHE_KEY); } catch (e) { /* ignore */ }
-  applyRoleUI();
-  loadBoard(true);
-  refreshTodayHistories();
 }
 function selectLoginShift(shift) {
   userShift = shift || '';
@@ -2099,9 +2076,6 @@ function applyRoleUI() {
     document.getElementById('board-view').insertAdjacentElement('beforebegin', moved);
   }
   moved.classList.toggle('hidden', !isBlendid_());
-  const sw = document.getElementById('biz-switch-btn');
-  sw.classList.toggle('hidden', !(userRole === 'Admin' && canSwitchBusiness));
-  sw.textContent = '⇄ ' + (isBlendid_() ? 'Daily Fruit' : 'Blendid');
   document.getElementById('slip-company').textContent = businessName_();
   if ((boardView === 'dashboard' || boardView === 'history') && !canSeeDashboard) setBoardView('packing');
 }
@@ -6722,7 +6696,6 @@ function doResetOrderData() {
 /* ===================== EVENT WIRING ===================== */
 function wireStaticEvents() {
   document.getElementById('admin-gear-btn').onclick = openAdmin;
-  document.getElementById('biz-switch-btn').onclick = switchBusiness_;
   document.getElementById('admin-close-btn').onclick = closeAdmin;
   document.getElementById('logout-btn').onclick = () => { if (confirm('Log out?')) logoutUser(); };
 
