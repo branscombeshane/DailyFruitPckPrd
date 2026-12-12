@@ -506,6 +506,117 @@
   .prep-recv.compact{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;}
   .prep-recv.compact .prep-recv-what{flex:1;min-width:240px;font-size:14px;}
   .prep-recv.compact button{margin:0!important;width:auto!important;white-space:nowrap;}
+
+  /* ===== 12 Dec 2026 (Shane, Option B): LIST layout on Packing AND Production (one line per order, grouped Late /
+     per day, buttons at the end of the row) + side panel (gauge, today's numbers, who did what). Cards stay available
+     with the quick-bar switch (per device, localStorage df_board_layout). Both boards use the SAME columns. ===== */
+  .board-side{display:none;}
+  .list-cols,.list-group-head{display:none;}
+  #layout-toggle{margin-left:auto;padding:6px 14px;font-size:13px;border-radius:20px;white-space:nowrap;}
+  body.list-mode #quick-bar,body.list-mode #board-view,body.list-mode #production-view{max-width:1800px;}
+  body.list-mode #rev-bar,body.list-mode #prod-rev-bar{display:none!important;}
+  body.list-mode .board-cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start;}
+  body.list-mode .board-main{min-width:0;}
+  body.list-mode .board-side{display:flex;flex-direction:column;gap:12px;position:sticky;top:calc(var(--sticky-h,120px) + 12px);max-height:calc(100vh - var(--sticky-h,120px) - 24px);overflow:auto;margin-top:8px;}
+  body.list-mode .board-main > .section-heading:first-of-type,body.list-mode #prep-section > .section-heading{margin-top:8px;}
+  body.list-mode .board-main .empty-board{padding:14px 20px;font-size:15px;}
+  .side-box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+  .side-box.hidden{display:none;}
+  .side-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+  .side-h .count{background:var(--line);color:var(--ink);border-radius:10px;padding:0 8px;font-size:12px;}
+  .side-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .side-tile{border:2px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card);text-align:left;cursor:pointer;font:inherit;color:var(--ink);}
+  .side-tile:hover{border-color:var(--ink);}
+  .side-tile b{display:block;font-size:26px;line-height:1.1;font-weight:800;}
+  .side-tile span{font-size:12.5px;color:var(--muted);font-weight:600;}
+  .side-tile.crit{border-color:var(--crit);} .side-tile.crit b{color:var(--crit);}
+  .side-tile.ok b{color:var(--green-dark);}
+  .side-list{display:flex;flex-direction:column;max-height:320px;overflow:auto;}
+  .side-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border:0;border-bottom:1px dashed var(--line);font:inherit;font-size:13.5px;cursor:pointer;background:none;text-align:left;color:var(--ink);width:100%;border-radius:0;}
+  .side-row:hover{background:#f6f7f5;}
+  .side-row.on{background:var(--ok-bg);font-weight:700;}
+  .side-row .nm{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .side-row .bar{flex:0 0 70px;height:6px;background:#ececec;border-radius:3px;overflow:hidden;}
+  .side-row .bar i{display:block;height:100%;background:var(--green);}
+  .side-row .n{white-space:nowrap;color:var(--muted);font-weight:600;}
+  .side-note{font-size:12px;color:var(--muted);margin-top:6px;}
+  .side-box .rev-card{border:0;padding:0;}
+  .side-rev-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:4px;}
+  .side-rev-foot button{font-size:12px;padding:3px 10px;}
+  .side-tally > .section-heading{margin:0 0 8px;font-size:12px;font-weight:800;white-space:nowrap;}
+  .side-tally > .section-heading button{padding:4px 8px!important;font-size:12px!important;}
+  .side-tally .tally-shift-group.compact{padding:0;margin:0;border:0;box-shadow:none;background:none;}
+  .side-tally .tally-compact{columns:auto;}
+  .side-tally .empty-board{padding:10px;font-size:13px;}
+  body.list-mode #board-view .order-grid,body.list-mode #production-view .order-grid{display:flex;flex-direction:column;gap:6px;}
+  body.list-mode .list-cols{display:grid;}
+  body.list-mode .list-group-head{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:10px 0 0;scroll-margin-top:calc(var(--sticky-h,120px) + 8px);}
+  body.list-mode .list-group-head:first-child{margin-top:0;}
+  body.list-mode .list-group-head.late{color:var(--crit);}
+  body.list-mode .list-group-head .count{background:var(--line);color:var(--ink);border-radius:10px;padding:0 8px;}
+  .list-group-head.flash,.side-row.flash{background:#fff4d6;border-radius:6px;transition:background .4s;}
+  .list-group-head.search-hidden{display:none!important;}
+  body.list-mode .order-card.order-row.search-hidden{display:none;}
+  #board-view,#production-view{--row-cols:118px minmax(160px,1fr) 96px 104px minmax(130px,.75fr) 112px 300px;}
+  .order-row,.list-cols{grid-template-columns:var(--row-cols);column-gap:12px;align-items:center;}
+  .list-cols{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:0 13px 0 19px;}
+  body.list-mode .order-card.order-row{display:grid;padding:6px 12px;border-radius:10px;border-width:1px;border-left-width:6px;animation:none;box-shadow:none;cursor:pointer;}
+  body.list-mode .order-card.order-row.assigned{opacity:1;background:#fafbf9;border-left-color:#9cc9a8;}
+  body.list-mode .order-card.order-row.other-shift{opacity:.55;}
+  .order-row > div{min-width:0;}
+  .r-ref{font-weight:800;font-size:15.5px;}
+  .r-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .r-sub{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin-top:2px;font-size:12px;color:var(--muted);}
+  .r-sub:empty{display:none;}
+  .r-sub .owner-line{margin:0;padding:1px 7px;font-size:11.5px;}
+  .r-sub .move-shift-btn{margin:0;padding:2px 8px;font-size:12px;}
+  .r-note{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink);}
+  .r-note.amended{color:#7a4b00;}
+  .r-note.incomplete{color:var(--crit);}
+  .row-tag{font-size:11px;font-weight:800;padding:1px 7px;border-radius:10px;background:#fff4d6;color:#7a4b00;border:1px solid #f0c36d;white-space:nowrap;}
+  .row-tag.coa{background:#e8f0fb;color:#1d4f91;border-color:#c9d8ef;}
+  .row-tag.review{background:var(--warn);color:#3a2a00;border-color:var(--warn);}
+  .r-deliver,.r-c1,.r-c2{font-size:13.5px;}
+  .r-deliver{font-weight:600;}
+  .r-c2 .muted,.r-c1 .muted,.side-box .muted{color:var(--muted);}
+  .k-done{color:#1b7a3a;font-weight:700;} .k-prog{color:#b26a00;font-weight:700;}
+  .r-status{justify-self:start;font-size:13px;}
+  .r-status .row-done{color:var(--green-dark);font-weight:700;line-height:1.25;display:block;}
+  .r-status .row-done small{color:var(--muted);font-weight:600;font-size:12px;}
+  .r-act{display:flex;gap:6px;justify-content:flex-end;}
+  .r-act button{margin:0;padding:8px 10px;font-size:13.5px;border-radius:8px;white-space:nowrap;width:auto;}
+  .r-act .assign-btn{min-width:160px;padding:8px 16px;font-size:15px;}
+  .r-act .icon-only{min-width:42px;padding:8px 6px;}
+  .r-act .main-btn{min-width:118px;}
+  @media (max-width:1499px){
+    body.list-mode .board-cols{grid-template-columns:minmax(0,1fr);}
+    body.list-mode .board-side{position:static;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));align-items:start;order:-1;margin-top:0;}
+    .side-list{max-height:190px;}
+  }
+  @media (max-width:1099px){
+    body.list-mode .board-side{order:0;margin-top:22px;}
+    body.list-mode .list-cols{display:none;}
+    body.list-mode .order-card.order-row{grid-template-columns:auto auto 1fr auto;grid-template-areas:"ref ref ref status" "cust cust cust cust" "deliver c1 c2 c2" "act act act act";row-gap:4px;}
+    body.list-mode .order-row .r-ref{grid-area:ref;} body.list-mode .order-row .r-cust{grid-area:cust;}
+    body.list-mode .order-row .r-deliver{grid-area:deliver;} body.list-mode .order-row .r-c1{grid-area:c1;}
+    body.list-mode .order-row .r-c2{grid-area:c2;} body.list-mode .order-row .r-status{grid-area:status;justify-self:end;}
+    body.list-mode .order-row .r-act{grid-area:act;margin-top:4px;}
+    body.list-mode .order-row .r-act button{flex:1 1 0;}
+    body.list-mode .order-row .r-act .icon-only{flex:0 0 52px;}
+  }
+  body.list-mode .prep-tile-grid{display:flex;flex-direction:column;gap:6px;}
+  body.list-mode .prep-card.prep-row{display:grid;grid-template-columns:var(--row-cols);column-gap:12px;align-items:center;padding:8px 12px;border-radius:10px;border-width:1px;border-left-width:6px;box-shadow:none;cursor:pointer;}
+  .prep-row .prep-bar.row-bar{height:6px;margin:4px 0 0;max-width:140px;}
+  .r-sub .prep-meta{margin:0;font-size:12px;}
+  .r-sub .row-mini{margin:0;padding:2px 8px;font-size:12px;border-radius:6px;}
+  @media (max-width:1099px){
+    body.list-mode .prep-card.prep-row{grid-template-columns:auto auto 1fr auto;grid-template-areas:"ref ref ref status" "cust cust cust cust" "deliver c1 c2 c2" "act act act act";row-gap:4px;}
+    body.list-mode .prep-row .r-ref{grid-area:ref;} body.list-mode .prep-row .r-cust{grid-area:cust;}
+    body.list-mode .prep-row .r-deliver{grid-area:deliver;} body.list-mode .prep-row .r-c1{grid-area:c1;}
+    body.list-mode .prep-row .r-c2{grid-area:c2;} body.list-mode .prep-row .r-status{grid-area:status;justify-self:end;}
+    body.list-mode .prep-row .r-act{grid-area:act;margin-top:4px;}
+    body.list-mode .prep-row .r-act button{flex:1 1 0;} body.list-mode .prep-row .r-act .icon-only{flex:0 0 52px;}
+  }
   .rev-ok{color:#1b7a3a;} .rev-warn{color:#b26a00;} .rev-bad{color:#b3261e;}
   .rev-msg{font-weight:700;margin-top:2px;}
   .rev-foot{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-top:-4px;}
@@ -846,10 +957,12 @@
   <input type="search" id="order-search" class="order-search-input" placeholder="Search order # or customer…">
   <div class="quick-pills" id="quick-pills-packing"></div>
   <div class="quick-pills hidden" id="quick-pills-production"></div>
+  <button class="btn-secondary hidden" id="layout-toggle" title="Switch between the list and the card layout (remembered on this device)">▦ Cards</button>
 </div>
 
 <!-- ============ BOARD ============ -->
 <div id="board-view" class="hidden">
+  <div class="board-cols"><div class="board-main">
   <div class="rev-bar hidden" id="rev-bar"></div>
   <div class="split-bar hidden" id="split-bar"></div>
   <div class="section-heading" id="unassigned-heading"><span id="unassigned-label">Needs a packer</span> <span class="count" id="unassigned-count">0</span></div>
@@ -873,6 +986,15 @@
   </div>
   <div class="order-grid" id="printed-grid"></div>
   <div class="empty-board hidden" id="printed-empty">No orders were printed on this day.</div>
+  </div>
+  <!-- 12 Dec 2026 (Shane, Option B): list layout side panel - same boxes on Packing and Production -->
+  <aside class="board-side" id="pack-side">
+    <div class="side-box hidden" id="pack-side-rev"></div>
+    <div class="side-box" id="pack-side-today"></div>
+    <div class="side-box" id="pack-side-people"></div>
+    <div class="side-box" id="pack-side-kitchen"></div>
+  </aside>
+  </div>
 </div>
 
 <!-- ============ PRODUCTION BOARD ============ -->
@@ -924,6 +1046,7 @@
 </div>
 
 <div id="production-view" class="hidden">
+  <div class="board-cols"><div class="board-main">
   <div class="rev-bar hidden" id="prod-rev-bar"></div>
   <div class="section-heading fold-head" data-fold="prodtally"><span class="fold-caret">▾</span> Prep totals <span class="count" id="tally-count">0</span>
     <button class="btn-secondary" id="prod-report-btn" style="margin-left:auto;padding:6px 12px;font-size:13px;text-transform:none;letter-spacing:normal;">🖨 Kitchen prep report</button></div>
@@ -959,10 +1082,21 @@
 
   <div class="section-heading" id="prod-completed-heading">
     <span id="prod-completed-heading-label">Completed today</span> <span class="count" id="prod-completed-count">0</span>
-    <input type="date" id="prod-completed-date-input" style="margin-left:auto;padding:6px 8px;border:2px solid var(--line);border-radius:8px;font-size:14px;text-transform:none;letter-spacing:normal;font-weight:600;color:var(--ink);">
+    <select id="prod-completed-by-filter" style="margin-left:auto;padding:6px 10px;border:2px solid var(--line);border-radius:8px;font-size:14px;text-transform:none;letter-spacing:normal;font-weight:600;color:var(--ink);background:var(--card);">
+      <option value="">Everyone</option>
+    </select>
+    <input type="date" id="prod-completed-date-input" style="padding:6px 8px;border:2px solid var(--line);border-radius:8px;font-size:14px;text-transform:none;letter-spacing:normal;font-weight:600;color:var(--ink);">
   </div>
   <div class="order-grid" id="prod-completed-grid"></div>
   <div class="empty-board hidden" id="prod-completed-empty">Nothing completed on this day.</div>
+  </div>
+  <aside class="board-side" id="prod-side">
+    <div class="side-box hidden" id="prod-side-rev"></div>
+    <div class="side-box" id="prod-side-today"></div>
+    <div class="side-box side-tally" id="prod-side-tally"></div>
+    <div class="side-box" id="prod-side-people"></div>
+  </aside>
+  </div>
 </div>
 
 <!-- ============ DASHBOARD (today only - see Data History for other days) ============ -->
@@ -1500,7 +1634,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-12.2';
+const SITE_VERSION = '2026-12-12.3';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -2477,6 +2611,15 @@ function applySearchFilter() {
     const match = !q || card.getAttribute('data-search').includes(q);
     card.classList.toggle('search-hidden', !match);
   });
+  // List layout: a day heading with no order left after the search goes too.
+  document.querySelectorAll('#board-view .list-group-head, #production-view .list-group-head').forEach(h => {
+    let n = h.nextElementSibling, any = false;
+    while (n && !n.classList.contains('list-group-head')) {
+      if (n.classList.contains('order-card') && !n.classList.contains('search-hidden')) { any = true; break; }
+      n = n.nextElementSibling;
+    }
+    h.classList.toggle('search-hidden', !any);
+  });
 }
 
 function jumpToSection(id) {
@@ -2514,8 +2657,184 @@ function measureStickyOffset() {
   quickBar.style.top = (topbar ? topbar.offsetHeight : 0) + 'px';
 }
 
+/* ===================== LIST LAYOUT (12 Dec 2026, Shane: Option B) =====================
+   Packing and Production: one line per order (same columns on both boards), grouped Late / per delivery day, the buttons
+   at the end of the line; a side panel with the gauge (managers), today's numbers, who printed / completed what (everyone)
+   and, on Packing, the orders waiting on the kitchen. Rows keep the card classes and data attributes (.order-card,
+   data-order-id, data-action, data-search, data-prod-*), so every existing click handler and the search work unchanged.
+   The card layout stays one tap away (quick bar), remembered per device. Blendid always uses the cards. */
+let boardLayout_ = (() => { try { return localStorage.getItem('df_board_layout') || 'list'; } catch (e) { return 'list'; } })();
+let prodCompletedByFilter = ''; // '' = everyone; else only orders completed by this kitchen manager
+function listMode_() { return boardLayout_ === 'list' && !isBlendid_(); }
+function applyBoardLayout_() {
+  const on = listMode_();
+  document.body.classList.toggle('list-mode', on);
+  const head = document.querySelector('[data-fold="prodtally"]'), tally = document.getElementById('production-tally'), empty = document.getElementById('tally-empty');
+  const box = document.getElementById('prod-side-tally'), anchor = document.getElementById('prod-rev-bar');
+  if (head && box && anchor) {
+    if (on && head.parentNode !== box) box.append(head, tally, empty);
+    else if (!on && head.parentNode === box) anchor.after(head, tally, empty);
+  }
+  const btn = document.getElementById('layout-toggle');
+  if (btn) { btn.textContent = on ? '▦ Cards' : '☰ List'; btn.classList.toggle('hidden', isBlendid_()); }
+}
+function toggleBoardLayout_() {
+  boardLayout_ = listMode_() ? 'cards' : 'list';
+  try { localStorage.setItem('df_board_layout', boardLayout_); } catch (e) { /* private mode */ }
+  applyBoardLayout_();
+  renderBoard(); renderProductionBoard(); renderRev_();
+}
+// Production lines of an order: kg (lines sold by the kg, like the server's prepIsKgLine_) and how much is done.
+function kitchenStats_(o) {
+  const lines = (o.items || []).filter(it => it.department === 'Production');
+  const done = !!o.productionCompletedAt;
+  let kg = 0, kgDone = 0, kgLines = 0, linesDone = 0;
+  lines.forEach(it => {
+    const q = Number(it.qty) || 0, d = Math.min(q, Number(it.qtyCompleted) || 0);
+    const desc = String(it.description || '').toLowerCase();
+    if (/kg/.test(desc) && !/\beach\b/.test(desc)) { kg += q; kgDone += d; kgLines++; }
+    if (q > 0 && d >= q) linesDone++;
+  });
+  return { lines: lines.length, kg: kg, kgDone: done ? kg : kgDone, kgLines: kgLines, linesDone: done ? lines.length : linesDone, done: done };
+}
+function kitchenLeftText_(k) {
+  return k.kg > 0 ? formatQty(Math.max(0, k.kg - k.kgDone)) + ' kg left' : (k.lines - k.linesDone) + ' item' + (k.lines - k.linesDone === 1 ? '' : 's') + ' left';
+}
+// Packing row: can the packer finish this order, or is the kitchen part still open?
+function kitchenPartHtml_(o) {
+  const k = kitchenStats_(o);
+  if (!k.lines) return '<span class="muted">No kitchen items</span>';
+  if (k.done) return '<span class="k-done">✓ Kitchen done</span>';
+  if (k.kg > 0) return k.kgDone > 0 ? `<span class="k-prog">Kitchen ${formatQty(k.kgDone)}/${formatQty(k.kg)} kg</span>` : `<span class="muted">Kitchen not started · ${formatQty(k.kg)} kg</span>`;
+  return k.linesDone > 0 ? `<span class="k-prog">Kitchen ${k.linesDone}/${k.lines} items</span>` : '<span class="muted">Kitchen not started</span>';
+}
+// Production row: kitchen kg (and how much is logged)
+function kitchenKgHtml_(o) {
+  const k = kitchenStats_(o);
+  if (k.kg <= 0) return `<b>${k.lines}</b> item${k.lines === 1 ? '' : 's'}`;
+  return `<b>${formatQty(k.kg)} kg</b>${k.kgDone > 0 && !k.done ? ` <span class="muted">(${formatQty(k.kgDone)} done)</span>` : ''}${k.lines > k.kgLines ? `<div class="muted">+ ${k.lines - k.kgLines} other</div>` : ''}`;
+}
+function itemsCountHtml_(o, dept) {
+  const n = (o.items || []).filter(it => it.department === dept).length;
+  return `<b>${n}</b> item${n === 1 ? '' : 's'}`;
+}
+function prodPrintedHtml_(o) {
+  const parts = [];
+  if (o.productionPrintedAt) parts.push('🖨 ' + fmtTimeCard_(o.productionPrintedAt));
+  if (o.productionLabelsPrintedAt) parts.push('🏷 ' + fmtTimeCard_(o.productionLabelsPrintedAt));
+  if (!parts.length) return '<span class="muted">—</span>';
+  const who = o.productionLabelsPrintedBy || o.productionPrintedBy || '';
+  return parts.join(' · ') + (who ? `<div class="muted">${escapeHtml(who)}</div>` : '');
+}
+// One order line. k: {cls, action, c1, c2, status, act, prod}
+function listRowHtml_(o, k) {
+  const sub = [];
+  if (orderNeedsCoa_(o)) sub.push('<span class="row-tag coa">COA</span>');
+  const review = (o.items || []).filter(it => it.needsReview).length;
+  if (review) sub.push(`<span class="row-tag review">${review} need review</span>`);
+  if (o.amendedAt) sub.push(`<span class="r-note amended" title="${escapeHtml(o.amendedNote || '')}">✏ Amended in Sage ${escapeHtml(fmtTimeCard_(o.amendedAt))}${o.amendedNote ? ': ' + escapeHtml(o.amendedNote) : ''}</span>`);
+  if (k.prod && o.productionIncompleteAt) sub.push(`<span class="r-note incomplete">↩ Marked not complete${o.productionIncompleteBy ? ' by ' + escapeHtml(o.productionIncompleteBy) : ''} ${escapeHtml(fmtTimeCard_(o.productionIncompleteAt))}</span>`);
+  if (o.notes) sub.push(`<span class="r-note" title="${escapeHtml(o.notes)}">${escapeHtml(o.notes)}</span>`);
+  sub.push(ownerLineHtml_(o));
+  if (k.move) sub.push(moveShiftBtnHtml_(o));
+  return `<div class="order-card order-row ${k.cls || ''}${splitIsOther_(o) ? ' other-shift' : ''}" data-order-id="${o.orderId}"${k.action ? ` data-action="${k.action}"` : ''} data-search="${searchBlob(o)}">
+    <div class="r-ref">${escapeHtml(o.sageRef)}</div>
+    <div class="r-cust"><div class="r-name">${escapeHtml(o.customerName || '')}</div><div class="r-sub">${sub.filter(Boolean).join('')}</div></div>
+    <div class="r-deliver">${o.deliveryDate ? fmtDateLong(o.deliveryDate) : '<span class="muted">—</span>'}</div>
+    <div class="r-c1">${k.c1}</div>
+    <div class="r-c2">${k.c2}</div>
+    <div class="r-status">${k.status}</div>
+    <div class="r-act">${k.act || ''}</div>
+  </div>`;
+}
+function listColsHtml_(cols) {
+  return `<div class="list-cols"><div></div><div>Customer</div><div>Deliver</div><div>${cols[0]}</div><div>${cols[1]}</div><div>${cols[2]}</div><div></div></div>`;
+}
+// Groups in list order; 'late' always first, others in the order they first appear (the list is already sorted).
+function listGroupsHtml_(list, keyFn, headFn, rowFn, idPrefix) {
+  const groups = [], idx = {};
+  list.forEach(o => { const key = keyFn(o); if (!(key in idx)) { idx[key] = groups.length; groups.push({ key: key, items: [] }); } groups[idx[key]].items.push(o); });
+  groups.sort((a, b) => (a.key === 'late' ? 0 : 1) - (b.key === 'late' ? 0 : 1));
+  return groups.map(g => `<div class="list-group-head${g.key === 'late' ? ' late' : ''}" id="${idPrefix}-${g.key}">${headFn(g.key)} <span class="count">${g.items.length}</span></div>`
+    + g.items.map(rowFn).join('')).join('');
+}
+function dayHead_(prefix, d) { return d ? prefix + ' ' + parseDateOnlyLocal(d).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' }) : prefix + ' — no date'; }
+function sideJump_(id, fallbackId) {
+  const el = document.getElementById(id) || document.getElementById(fallbackId);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+}
+function sideTilesHtml_(tiles) {
+  return '<div class="side-tiles">' + tiles.map(t => `<button class="side-tile ${t.cls || ''}" data-side-jump="${t.jump}" data-side-fallback="${t.fallback}"><b>${t.n}</b><span>${escapeHtml(t.label)}</span></button>`).join('') + '</div>';
+}
+function wireSide_(root) {
+  root.querySelectorAll('[data-side-jump]').forEach(b => { b.onclick = () => sideJump_(b.getAttribute('data-side-jump'), b.getAttribute('data-side-fallback')); });
+}
+// Who printed / completed how many on the day shown. Tap a name = only their orders below (tap again = everyone).
+function sidePeopleHtml_(title, list, nameOf, selected, emptyText) {
+  const counts = {};
+  list.forEach(o => { const n = nameOf(o); if (n) counts[n] = (counts[n] || 0) + 1; });
+  const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  const max = names.length ? counts[names[0]] : 1;
+  return `<div class="side-h">${escapeHtml(title)} <span class="count">${names.length}</span></div>`
+    + (names.length ? '<div class="side-list">' + names.map(n => `<button class="side-row${n === selected ? ' on' : ''}" data-side-person="${escapeHtml(n)}"><span class="nm">${escapeHtml(n)}</span><span class="bar"><i style="width:${Math.round(counts[n] / max * 100)}%"></i></span><span class="n">${counts[n]} order${counts[n] === 1 ? '' : 's'}</span></button>`).join('') + '</div>'
+      + `<div class="side-note">${selected ? 'Showing only ' + escapeHtml(selected) + "'s orders below - tap the name again for everyone." : 'Tap a name to see only their orders.'}</div>`
+      : `<div class="side-note">${escapeHtml(emptyText)}</div>`);
+}
+function renderPackSide_(needsPacker, scheduled, printed, isToday) {
+  if (!listMode_()) return;
+  const today = todayDateStr(), tomorrow = addDaysStr(today, 1);
+  const late = needsPacker.filter(o => o._packDate < today).length;
+  const firstToday = needsPacker.find(o => o._packDate >= today);
+  const tom = scheduled.filter(o => o._packDate === tomorrow).length;
+  const todayEl = document.getElementById('pack-side-today');
+  todayEl.innerHTML = `<div class="side-h">Today${userShift ? ' · ' + escapeHtml(userShift) : ''}</div>` + sideTilesHtml_([
+    { n: late, label: 'late', cls: late ? 'crit' : '', jump: 'pk-g-late', fallback: 'unassigned-heading' },
+    { n: needsPacker.length - late, label: 'to pack today', jump: firstToday ? 'pk-g-' + (firstToday.deliveryDate || 'none') : 'unassigned-heading', fallback: 'unassigned-heading' },
+    { n: tom, label: 'to pack tomorrow', jump: 'pk-s-' + tomorrow, fallback: 'scheduled-heading' },
+    { n: printed.length, label: isToday ? 'printed today' : 'printed ' + fmtDateLong(printedDate), cls: 'ok', jump: 'printed-heading', fallback: 'printed-heading' }
+  ]) + '<div class="side-note">Tap a number to go to those orders.</div>';
+  wireSide_(todayEl);
+  const peopleEl = document.getElementById('pack-side-people');
+  peopleEl.innerHTML = sidePeopleHtml_(isToday ? 'Packers today' : 'Packers ' + fmtDateLong(printedDate), printed, o => o.assignedTo, printedPackerFilter, 'Nothing printed yet.');
+  peopleEl.querySelectorAll('[data-side-person]').forEach(b => {
+    b.onclick = () => { const n = b.getAttribute('data-side-person'); printedPackerFilter = printedPackerFilter === n ? '' : n; renderBoard(); sideJump_('printed-heading'); };
+  });
+  const waiting = needsPacker.filter(o => { const k = kitchenStats_(o); return k.lines && !k.done; });
+  const kitEl = document.getElementById('pack-side-kitchen');
+  kitEl.innerHTML = `<div class="side-h">Waiting on the kitchen <span class="count">${waiting.length}</span></div>`
+    + (waiting.length ? '<div class="side-list">' + waiting.map(o => `<button class="side-row" data-side-order="${escapeHtml(o.orderId)}"><span class="nm">${escapeHtml(o.sageRef)} <span class="muted" style="font-weight:500;">${escapeHtml(o.customerName || '')}</span></span><span class="n">${escapeHtml(kitchenLeftText_(kitchenStats_(o)))}</span></button>`).join('') + '</div>'
+      + '<div class="side-note">Orders still to pack whose kitchen part is not done. Tap one for the order.</div>'
+      : '<div class="side-note">Nothing to pack is waiting on the kitchen.</div>');
+  kitEl.querySelectorAll('[data-side-order]').forEach(b => {
+    b.onclick = () => { const o = boardData.orders.find(x => x.orderId === b.getAttribute('data-side-order')); if (o) openViewModal(o); };
+  });
+}
+function renderProdSide_(needs, scheduled, completed, isToday) {
+  if (!listMode_()) return;
+  const today = todayDateStr(), tomorrow = addDaysStr(today, 1);
+  const late = needs.filter(o => o._packDate < today).length;
+  const firstToday = needs.find(o => o._packDate >= today);
+  const tom = scheduled.filter(o => o._packDate === tomorrow).length;
+  const todayEl = document.getElementById('prod-side-today');
+  todayEl.innerHTML = `<div class="side-h">Today${userShift ? ' · ' + escapeHtml(userShift) : ''}</div>` + sideTilesHtml_([
+    { n: late, label: 'late', cls: late ? 'crit' : '', jump: 'pd-g-late', fallback: 'prod-needs-heading' },
+    { n: needs.length - late, label: 'to do today', jump: firstToday ? 'pd-g-' + (firstToday.deliveryDate || 'none') : 'prod-needs-heading', fallback: 'prod-needs-heading' },
+    { n: tom, label: 'to do tomorrow', jump: 'pd-s-' + tomorrow, fallback: 'prod-scheduled-heading' },
+    { n: completed.length, label: isToday ? 'completed today' : 'completed ' + fmtDateLong(prodCompletedDate), cls: 'ok', jump: 'prod-completed-heading', fallback: 'prod-completed-heading' }
+  ]) + '<div class="side-note">Tap a number to go to those orders.</div>';
+  wireSide_(todayEl);
+  const peopleEl = document.getElementById('prod-side-people');
+  peopleEl.innerHTML = sidePeopleHtml_(isToday ? 'Completed today by' : 'Completed ' + fmtDateLong(prodCompletedDate) + ' by', completed, o => o.productionCompletedBy, prodCompletedByFilter, 'Nothing completed yet.');
+  peopleEl.querySelectorAll('[data-side-person]').forEach(b => {
+    b.onclick = () => { const n = b.getAttribute('data-side-person'); prodCompletedByFilter = prodCompletedByFilter === n ? '' : n; renderProductionBoard(); sideJump_('prod-completed-heading'); };
+  });
+}
+
 function renderBoard() {
   if (!boardData) return;
+  applyBoardLayout_();
   const warnMin = boardData.settings.flagWarningMinutes;
   const critMin = boardData.settings.flagCriticalMinutes;
 
@@ -2678,6 +2997,25 @@ function renderBoard() {
         ${coaBtnHtml_(o)}
       </div></div>
     </div>`).join('');
+
+  if (listMode_()) {
+    const ageRow = o => {
+      const age = queueAgeMinutes(o, o._packDate);
+      return listRowHtml_(o, { cls: age >= critMin ? 'flag-crit' : age >= warnMin ? 'flag-warn' : 'flag-ok', action: 'assign', move: true,
+        c1: itemsCountHtml_(o, 'Packing'), c2: kitchenPartHtml_(o), status: `<span class="age-badge">${fmtAge(age)}</span>`,
+        act: '<button class="assign-btn">Assign</button>' });
+    };
+    uGrid.innerHTML = needsPacker.length ? listColsHtml_(['To pack', 'Kitchen part', 'Waiting'])
+      + listGroupsHtml_(needsPacker, o => o._packDate < today ? 'late' : (o.deliveryDate || 'none'),
+        key => key === 'late' ? 'Late — should have been packed before today' : dayHead_('Deliver', key === 'none' ? '' : key), ageRow, 'pk-g') : '';
+    sGrid.innerHTML = scheduled.length ? listColsHtml_(['To pack', 'Kitchen part', 'Arrived'])
+      + listGroupsHtml_(scheduled, o => o._packDate, key => dayHead_('Pack', key), o => listRowHtml_(o, { cls: 'scheduled', action: 'view',
+        c1: itemsCountHtml_(o, 'Packing'), c2: kitchenPartHtml_(o), status: `<span class="muted">${escapeHtml(fmtTimeCard_(o.createdAt))}</span>` }), 'pk-s') : '';
+    pGrid.innerHTML = printedFiltered.length ? listColsHtml_(['To pack', 'Kitchen part', 'Printed by']) + printedFiltered.map(o => listRowHtml_(o, { cls: 'assigned', action: 'view',
+      c1: itemsCountHtml_(o, 'Packing'), c2: kitchenPartHtml_(o), status: `<span class="row-done">✅ ${escapeHtml(o.assignedTo || '')}<br><small>${escapeHtml(fmtTimeCard_(o.printedAt))}</small></span>`,
+      act: `<button class="btn-secondary" data-reprint="${o.orderId}">🖨 Reprint</button><button class="btn-secondary" data-print-packing-labels="${o.orderId}">🏷 Labels</button>${coaBtnHtml_(o)}` })).join('') : '';
+    renderPackSide_(needsPacker, scheduled, printed, isToday);
+  }
 
   attachCardHandlers();
   attachMoveShiftHandlers_();
@@ -3629,6 +3967,7 @@ function makeShiftSplit_(forDay, btn) {
 
 function renderProductionBoard() {
   if (!boardData) return;
+  applyBoardLayout_();
   renderPrepSection();
   const warnMin = boardData.settings.flagWarningMinutes;
   const critMin = boardData.settings.flagCriticalMinutes;
@@ -3674,6 +4013,14 @@ function renderProductionBoard() {
   });
   scheduled.sort((a, b) => a._packDate !== b._packDate ? (a._packDate < b._packDate ? -1 : 1) : new Date(a.createdAt) - new Date(b.createdAt));
   completed.sort((a, b) => new Date(b.productionCompletedAt) - new Date(a.productionCompletedAt));
+  // 12 Dec 2026: who completed it (same as Packing's packer filter); the side panel's names set it too.
+  const byNames = Array.from(new Set(completed.map(o => o.productionCompletedBy).filter(Boolean))).sort();
+  if (prodCompletedByFilter && !byNames.includes(prodCompletedByFilter)) prodCompletedByFilter = '';
+  const byEl = document.getElementById('prod-completed-by-filter');
+  const byHtml = '<option value="">Everyone</option>' + byNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  if (byEl.innerHTML !== byHtml) byEl.innerHTML = byHtml;
+  byEl.value = prodCompletedByFilter;
+  const completedShown = prodCompletedByFilter ? completed.filter(o => o.productionCompletedBy === prodCompletedByFilter) : completed;
   loadRev_(false);
   const needsProcessingArranged = splitArrange_(needsProcessing);
   needsProcessing.length = 0; needsProcessingArranged.forEach(o => needsProcessing.push(o));
@@ -3685,8 +4032,9 @@ function renderProductionBoard() {
   document.getElementById('prod-needs-empty').classList.toggle('hidden', needsProcessing.length > 0);
   document.getElementById('prod-scheduled-count').textContent = scheduled.length;
   document.getElementById('prod-scheduled-empty').classList.toggle('hidden', scheduled.length > 0);
-  document.getElementById('prod-completed-count').textContent = completed.length;
-  document.getElementById('prod-completed-empty').classList.toggle('hidden', completed.length > 0);
+  document.getElementById('prod-completed-count').textContent = completedShown.length;
+  document.getElementById('prod-completed-empty').classList.toggle('hidden', completedShown.length > 0);
+  document.getElementById('prod-completed-empty').textContent = prodCompletedByFilter ? `Nothing completed by ${prodCompletedByFilter} on this day.` : 'Nothing completed on this day.';
   document.getElementById('prod-completed-heading-label').textContent = isToday ? 'Completed today' : 'Completed on ' + fmtDateLong(prodCompletedDate);
 
   const needsGrid = document.getElementById('prod-needs-grid');
@@ -3737,7 +4085,7 @@ function renderProductionBoard() {
     </div>`).join('');
 
   const compGrid = document.getElementById('prod-completed-grid');
-  compGrid.innerHTML = completed.map(o => `
+  compGrid.innerHTML = completedShown.map(o => `
     <div class="order-card assigned" data-order-id="${o.orderId}" data-search="${searchBlob(o)}" style="opacity:.7;">
       <div class="order-card-head">
         <div>
@@ -3759,6 +4107,25 @@ function renderProductionBoard() {
         <button class="btn-secondary" data-prod-incomplete="${o.orderId}">↩ Not complete</button>
       </div></div>
     </div>`).join('');
+
+  if (listMode_()) {
+    const ageRow = o => {
+      const age = queueAgeMinutes(o, o._packDate);
+      return listRowHtml_(o, { prod: true, cls: age >= critMin ? 'flag-crit' : age >= warnMin ? 'flag-warn' : 'flag-ok', move: true,
+        c1: kitchenKgHtml_(o), c2: prodPrintedHtml_(o), status: `<span class="age-badge">${fmtAge(age)}</span>`,
+        act: `<button class="btn-secondary icon-only" data-prod-print-slip="${o.orderId}" title="Print the production slip">🖨</button><button class="btn-secondary icon-only" data-prod-print-labels="${o.orderId}" title="Print the labels">🏷</button><button class="btn-secondary" data-prod-partial="${o.orderId}">📝 Log</button><button class="btn-primary main-btn" data-prod-complete="${o.orderId}">Complete</button>` });
+    };
+    needsGrid.innerHTML = needsProcessing.length ? listColsHtml_(['Kitchen kg', 'Slip / labels', 'Waiting'])
+      + listGroupsHtml_(needsProcessing, o => o._packDate < today ? 'late' : (o.deliveryDate || 'none'),
+        key => key === 'late' ? 'Late — should have been processed before today' : dayHead_('Deliver', key === 'none' ? '' : key), ageRow, 'pd-g') : '';
+    schedGrid.innerHTML = scheduled.length ? listColsHtml_(['Kitchen kg', 'Slip / labels', 'Arrived'])
+      + listGroupsHtml_(scheduled, o => o._packDate, key => dayHead_('Process', key), o => listRowHtml_(o, { prod: true, cls: 'scheduled',
+        c1: kitchenKgHtml_(o), c2: prodPrintedHtml_(o), status: `<span class="muted">${escapeHtml(fmtTimeCard_(o.createdAt))}</span>` }), 'pd-s') : '';
+    compGrid.innerHTML = completedShown.length ? listColsHtml_(['Kitchen kg', 'Slip / labels', 'Completed by']) + completedShown.map(o => listRowHtml_(o, { prod: true, cls: 'assigned',
+      c1: kitchenKgHtml_(o), c2: prodPrintedHtml_(o), status: `<span class="row-done">✅ ${escapeHtml(o.productionCompletedBy || '')}<br><small>${escapeHtml(fmtTimeCard_(o.productionCompletedAt))}</small></span>`,
+      act: `<button class="btn-secondary icon-only" data-prod-reprint-slip="${o.orderId}" title="Reprint the production slip">🖨</button><button class="btn-secondary icon-only" data-prod-reprint-labels="${o.orderId}" title="Reprint the labels">🏷</button>${coaBtnHtml_(o)}<button class="btn-secondary" data-prod-incomplete="${o.orderId}">↩ Not complete</button>` })).join('') : '';
+    renderProdSide_(needsProcessing, scheduled, completed, isToday);
+  }
 
   attachProductionCardHandlers();
   attachMoveShiftHandlers_();
@@ -4866,6 +5233,47 @@ function prepCardHtml_(t, canManage) {
   </div>`;
 }
 
+// 12 Dec 2026 (list layout): a prep tile as one line, same columns as the order lines. Tap the line = how it was worked out.
+function prepRowHtml_(t, canManage) {
+  const unit = escapeHtml(t.unit || 'kg');
+  const pct = t.targetQty > 0 ? Math.min(100, Math.round((t.qtyCompleted / t.targetQty) * 100)) : 0;
+  const id = escapeHtml(t.prepId);
+  const sub = [];
+  if (t.date !== todayDateStr()) sub.push(`<span class="r-note incomplete">⏮ From ${escapeHtml(fmtDateLong(t.date))} - still open</span>`);
+  if (t.source === 'Manual') sub.push(`<span>➕ Added by ${escapeHtml(t.adjustedBy || 'a manager')}</span>`);
+  else if (t.adjustedBy && t.status !== 'Skipped') sub.push(`<span>✏️ Adjusted by ${escapeHtml(t.adjustedBy)} (calculated ${prepQty_(t.calcQty)} ${unit})</span>`);
+  if (t.note && t.status !== 'Skipped') sub.push(`<span class="r-note">${escapeHtml(t.note)}</span>`);
+  if (t.receivedAt) sub.push(prepReceivedLine_(t));
+  if (t.labelsPrintedAt) sub.push(prepLabelsLine_(t));
+  if (t.status === 'Open' && t.lastLoggedBy) sub.push(`<span>Last logged by ${escapeHtml(t.lastLoggedBy)}${t.lastLoggedAt ? ' ' + fmtTimeCard_(t.lastLoggedAt) : ''}</span>`);
+  const tools = `<button class="btn-secondary icon-only" data-prep-action="slip" data-prep-id="${id}" title="Print the prep slip">🖨</button><button class="btn-secondary icon-only" data-prep-action="label" data-prep-id="${id}" title="Print the labels">🏷</button>`;
+  let cls = 'prep-card prep-row', status = '', act = '';
+  if (t.status === 'Done') {
+    cls += ' done';
+    status = `<span class="row-done">✅ ${escapeHtml(t.completedBy || 'Done')}<br><small>${t.completedAt ? escapeHtml(fmtTimeCard_(t.completedAt)) : ''}</small></span>`;
+    act = tools + (canManage ? `<button class="btn-secondary" data-prep-action="reopen" data-prep-id="${id}">↩ Re-open</button>` : '');
+  } else if (t.status === 'Skipped') {
+    cls += ' skipped';
+    status = `<span class="muted">⏭ Skipped${t.adjustedBy ? ' by ' + escapeHtml(t.adjustedBy) : ''}</span>`;
+    if (t.note) sub.push(`<span class="r-note">${escapeHtml(t.note)}</span>`);
+    act = canManage ? `<button class="btn-secondary" data-prep-action="restore" data-prep-id="${id}">Restore</button>` : '';
+  } else {
+    status = '<span class="muted">Open</span>';
+    if (canManage) sub.push(`<button class="btn-secondary row-mini" data-prep-action="adjust" data-prep-id="${id}">✏️ Adjust</button><button class="btn-secondary row-mini" data-prep-action="skip" data-prep-id="${id}">⏭ Skip</button>`);
+    act = tools + `<button class="btn-secondary" data-prep-action="log" data-prep-id="${id}">📝 Log</button><button class="btn-primary main-btn" data-prep-action="complete" data-prep-id="${id}">Complete</button>`;
+  }
+  if (t.receiveFlag === 'short') cls += ' short';
+  return `<div class="${cls}" data-prep-card="${id}" data-prep-action="why" data-prep-id="${id}" title="Tap for how it was worked out">
+    <div class="r-ref">${escapeHtml(t.prepItem)}</div>
+    <div class="r-cust"><div class="r-name">${t.forDay ? 'For ' + escapeHtml(prepForText_(t)) : '<span class="muted">—</span>'}</div><div class="r-sub">${sub.join('')}</div></div>
+    <div class="r-deliver"><span class="prep-shift-badge">${escapeHtml(t.shift || 'Any shift')}</span></div>
+    <div class="r-c1"><b>${prepQty_(t.targetQty)} ${unit}</b></div>
+    <div class="r-c2">${prepQty_(t.qtyCompleted)} ${unit} done · ${pct}%<div class="prep-bar row-bar"><span style="width:${pct}%;"></span></div></div>
+    <div class="r-status">${status}</div>
+    <div class="r-act">${act}</div>
+  </div>`;
+}
+
 function renderPrepSection() {
   const section = document.getElementById('prep-section');
   if (!section) return;
@@ -4904,9 +5312,10 @@ function renderPrepSection() {
   const shifts = [];
   tasks.forEach(t => { if (shifts.indexOf(t.shift) === -1) shifts.push(t.shift); });
   const grid = document.getElementById('prep-grid');
-  grid.innerHTML = shifts.map(sh => {
+  const asRows = listMode_();
+  grid.innerHTML = (asRows && tasks.length ? '<div class="list-cols"><div>Prep item</div><div>For</div><div>Shift</div><div>Target</div><div>Done</div><div>Status</div><div></div></div>' : '') + shifts.map(sh => {
     const heading = shifts.length > 1 ? `<div class="prep-shift-heading">${escapeHtml(sh || 'Any shift')}</div>` : '';
-    return heading + tasks.filter(t => t.shift === sh).map(t => prepCardHtml_(t, canManage)).join('');
+    return heading + tasks.filter(t => t.shift === sh).map(t => asRows ? prepRowHtml_(t, canManage) : prepCardHtml_(t, canManage)).join('');
   }).join('');
 }
 
@@ -5426,7 +5835,7 @@ function prepGenerate_() {
 let revData = null, revLoading = false, revLastAt = 0, revErr = '';
 const REV_REFRESH_MS = 5 * 60 * 1000;
 function loadRev_(manual) {
-  if (!prepCanManage_() || isBlendid_()) { ['rev-bar', 'prod-rev-bar'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }); return; }
+  if (!prepCanManage_() || isBlendid_()) { ['rev-bar', 'prod-rev-bar', 'pack-side-rev', 'prod-side-rev'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }); return; }
   if (revLoading) return;
   if (!manual && revLastAt && Date.now() - revLastAt < REV_REFRESH_MS) { renderRev_(); return; }
   revLoading = true; revLastAt = Date.now(); renderRev_();
@@ -5463,6 +5872,18 @@ function renderRev_() {
     ? revCardHtml_('kitchen', '🔪 Kitchen', revData.kitchen, 'kg', 'kitchen staff') + revCardHtml_('packing', '📦 Packing', revData.packing, 'orders', 'packers')
       + `<div class="rev-foot"><span>Staff on duty from the clock-in machines${revData.lastSync ? ' (up to ' + escapeHtml(String(revData.lastSync).slice(11, 16)) + ')' : ''} · work left for today's production${revData.dayEnd ? ' (until ' + escapeHtml(String(revData.dayEnd).slice(11, 16)) + ')' : ''} · updated ${escapeHtml(String(revData.now).slice(11, 16))}${revErr ? ' · last refresh failed: ' + escapeHtml(revErr) : ''}</span><button class="btn-secondary" data-rev-refresh>${revLoading ? 'Refreshing…' : '↻ Refresh'}</button></div>`
     : `<div class="rev-foot"><span>${revLoading ? 'Checking who is on duty…' : escapeHtml(revErr ? 'Rev counter unavailable: ' + revErr : '')}</span>${revLoading ? '' : '<button class="btn-secondary" data-rev-refresh>↻ Try again</button>'}</div>`);
+  // List layout side panels: one gauge each (Packing on Packing, Kitchen on Production).
+  [['pack-side-rev', 'packing'], ['prod-side-rev', 'kitchen']].forEach(([id, key]) => {
+    const el = document.getElementById(id); if (!el) return;
+    const kit = key === 'kitchen';
+    const h = !prepCanManage_() || isBlendid_() ? '' : revData
+      ? revCardHtml_(key, kit ? '🔪 Kitchen' : '📦 Packing', revData[key], kit ? 'kg' : 'orders', kit ? 'kitchen staff' : 'packers')
+        + `<div class="side-rev-foot"><span>updated ${escapeHtml(String(revData.now).slice(11, 16))}${revErr ? ' · refresh failed' : ''}</span><button class="btn-secondary" data-rev-refresh>${revLoading ? 'Refreshing…' : '↻ Refresh'}</button></div>`
+      : `<div class="side-rev-foot"><span>${revLoading ? 'Checking who is on duty…' : escapeHtml(revErr ? 'Rev counter unavailable: ' + revErr : '')}</span>${revLoading ? '' : '<button class="btn-secondary" data-rev-refresh>↻ Try again</button>'}</div>`;
+    el.innerHTML = h; el.classList.toggle('hidden', !h);
+    el.querySelectorAll('[data-rev]').forEach(c => { c.onclick = () => openRevDetail_(c.getAttribute('data-rev')); });
+    el.querySelectorAll('[data-rev-refresh]').forEach(b => { b.disabled = revLoading; b.onclick = () => loadRev_(true); });
+  });
   ['rev-bar', 'prod-rev-bar'].forEach(id => {
     const el = document.getElementById(id); if (!el) return;
     el.innerHTML = html; el.classList.toggle('hidden', !html);
@@ -7038,6 +7459,11 @@ function wireStaticEvents() {
     printedPackerFilter = e.target.value;
     renderBoard();
   };
+  document.getElementById('prod-completed-by-filter').onchange = (e) => {
+    prodCompletedByFilter = e.target.value;
+    renderProductionBoard();
+  };
+  document.getElementById('layout-toggle').onclick = toggleBoardLayout_;
 
   const prodCompletedDateInput = document.getElementById('prod-completed-date-input');
   prodCompletedDateInput.value = prodCompletedDate;
