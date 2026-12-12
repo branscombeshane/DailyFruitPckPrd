@@ -330,8 +330,8 @@
   .assigned-strip.stacked{flex-direction:column;align-items:stretch;gap:6px;}
   .assigned-strip-row{display:flex;justify-content:space-between;align-items:center;}
   .assign-btn{
-    width:100%;margin-top:12px;background:var(--green);color:#fff;border:none;
-    padding:13px;border-radius:10px;font-size:16px;font-weight:700;
+    width:100%;margin-top:10px;background:var(--green);color:#fff;border:none;
+    padding:12px 6px;border-radius:10px;font-size:15px;font-weight:700;
   }
   .assign-btn:active{background:var(--green-dark);}
 
@@ -481,10 +481,24 @@
   .prep-tile-grid .prep-target{font-size:24px;margin-top:2px;}
   .prep-tile-grid .prep-bar{height:8px;margin:6px 0 4px;}
   .prep-tile-grid .prep-meta{margin-top:2px;font-size:12px;}
-  .prep-tile-grid .prod-actions{margin-top:8px;}
-  .prep-tile-grid .prod-actions button{padding:10px 8px;font-size:14px;white-space:nowrap;}
-  .prep-tile-grid .prep-tools{display:flex;gap:5px;margin-top:10px;}
-  .prep-tile-grid .prep-tools button{flex:1 1 0;min-width:0;margin:0;padding:6px 2px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* 12 Dec 2026 (Shane: Packing and Production boards must look the same): every board card (orders on both boards, prep
+     tiles) = a row of small tool buttons (Slip / Labels / COA ...) and, where there is one, a row of big main buttons. */
+  .card-tools{display:flex;gap:6px;margin-top:10px;}
+  .card-tools > button{flex:1 1 0;min-width:0;margin:0;padding:8px 4px;font-size:13px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .card-main{display:flex;gap:8px;margin-top:8px;}
+  .card-main > button{flex:1 1 0;min-width:0;margin:0;padding:12px 6px;font-size:14.5px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .order-when{font-size:12px;color:var(--muted);margin-top:2px;}
+  .order-card,.prep-tile-grid .prep-card{display:flex;flex-direction:column;}
+  .order-card > .move-shift-btn{align-self:flex-start;}
+  .card-bottom{margin-top:auto;padding-top:10px;}
+  .card-bottom > :first-child{margin-top:0;}
+  .card-tools:has(> button:nth-child(4)){flex-wrap:wrap;}
+  .card-tools:has(> button:nth-child(4)) > button{flex:1 1 calc(50% - 3px);}
+  .order-card-head > div:first-child{flex:1;min-width:0;}
+  .order-card-head > .age-badge,.order-card-head > .schedule-badge{position:absolute;top:14px;right:14px;}
+  .order-card-head:has(> .age-badge) .order-ref,.order-card-head:has(> .schedule-badge) .order-ref{padding-right:var(--badge-w,84px);}
+  .order-card-head:has(> .schedule-badge){--badge-w:150px;}
+  .order-when b{color:var(--info);font-weight:700;}
   #production-view .rev-bar.hidden + .section-heading{margin-top:4px;}
   .fold-head{cursor:pointer;user-select:none;}
   .fold-caret{display:inline-block;width:14px;color:var(--muted);}
@@ -1486,7 +1500,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-12.1';
+const SITE_VERSION = '2026-12-12.2';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -2389,11 +2403,29 @@ function itemSummaryHtml(items, primaryDept) {
 // been completed again, as a secondary note on the completed card too, since
 // that field is deliberately never cleared by completing.
 function productionPrintNotesHtml(o) {
-  const notes = [];
-  if (o.productionPrintedAt) notes.push(`🖨 Slip printed${o.productionPrintedBy ? ' by ' + escapeHtml(o.productionPrintedBy) : ''} ${fmtTime(o.productionPrintedAt)}`);
-  if (o.productionLabelsPrintedAt) notes.push(`🏷 Labels printed${o.productionLabelsPrintedBy ? ' by ' + escapeHtml(o.productionLabelsPrintedBy) : ''} ${fmtTime(o.productionLabelsPrintedAt)}`);
-  if (o.productionIncompleteAt) notes.push(`↩ Marked not complete${o.productionIncompleteBy ? ' by ' + escapeHtml(o.productionIncompleteBy) : ''} ${fmtTime(o.productionIncompleteAt)}`);
+  // 12 Dec 2026 (Shane: cards too busy): slip + labels on ONE line, time only for today, the name once when it is the same person.
+  const slipBy = o.productionPrintedBy || '', labBy = o.productionLabelsPrintedBy || '';
+  const same = o.productionPrintedAt && o.productionLabelsPrintedAt && slipBy === labBy;
+  const parts = [];
+  if (o.productionPrintedAt) parts.push(`🖨 Slip ${fmtTimeCard_(o.productionPrintedAt)}${slipBy && !same ? ' ' + escapeHtml(slipBy) : ''}`);
+  if (o.productionLabelsPrintedAt) parts.push(`🏷 Labels ${fmtTimeCard_(o.productionLabelsPrintedAt)}${labBy && !same ? ' ' + escapeHtml(labBy) : ''}`);
+  if (same && slipBy) parts.push(escapeHtml(slipBy));
+  const notes = parts.length ? [parts.join(' · ')] : [];
+  if (o.productionIncompleteAt) notes.push(`↩ Marked not complete${o.productionIncompleteBy ? ' by ' + escapeHtml(o.productionIncompleteBy) : ''} ${fmtTimeCard_(o.productionIncompleteAt)}`);
   return notes.map(t => `<div class="prod-done-note">${t}</div>`).join('');
+}
+// Board cards: "05:22" for today, "Dec 11, 05:22" for any other day.
+function fmtTimeCard_(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return dateOnlyStr(iso) === todayDateStr() ? t : fmtTime(iso);
+}
+// "Arrived 05:20 · Deliver Sat, Dec 12" on one line (both boards); a late order keeps its own red line.
+function orderWhenHtml_(o, overdueText, deliverDate) {
+  const dd = deliverDate === undefined ? o.deliveryDate : deliverDate;
+  return `<div class="order-when">Arrived ${fmtTimeCard_(o.createdAt)}${!overdueText && dd ? ` · <b>Deliver ${fmtDateLong(dd)}</b>` : ''}</div>`
+    + (overdueText ? `<div class="order-overdue">⚠ ${overdueText}</div>` : '');
 }
 
 // Lowercased "ref + customer" blob stashed on each card as data-search, so
@@ -2596,24 +2628,20 @@ function renderBoard() {
     const age = queueAgeMinutes(o, o._packDate);
     const flagClass = age >= critMin ? 'flag-crit' : age >= warnMin ? 'flag-warn' : 'flag-ok';
     const overdue = o._packDate < today;
-    const deliverLine = overdue
-      ? `<div class="order-overdue">⚠ Should've been packed ${fmtDateLong(o._packDate)}</div>`
-      : (o.deliveryDate ? `<div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate)}</div>` : '');
     return `<div class="order-card ${flagClass}${splitIsOther_(o) ? ' other-shift' : ''}" data-order-id="${o.orderId}" data-action="assign" data-search="${searchBlob(o)}">
       <div class="order-card-head">
         <div>
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          ${deliverLine}
+          ${orderWhenHtml_(o, overdue ? "Should've been packed " + fmtDateLong(o._packDate) : '')}
           ${ownerLineHtml_(o)}
         </div>
         <div class="age-badge">${fmtAge(age)}</div>
       </div>
       ${itemSummaryHtml(o.items)}
       ${moveShiftBtnHtml_(o)}
-      <button class="assign-btn">${isBlendid_() ? '🖨 Print slip' : 'Assign'}</button>
+      <div class="card-bottom"><button class="assign-btn">${isBlendid_() ? '🖨 Print slip' : 'Assign'}</button></div>
     </div>`;
   }).join('');
 
@@ -2625,8 +2653,7 @@ function renderBoard() {
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          <div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate || o._packDate)}</div>
+          ${orderWhenHtml_(o, '', o.deliveryDate || o._packDate)}
         </div>
         <div class="schedule-badge">Pack ${fmtDateLong(o._packDate)}</div>
       </div>
@@ -2641,16 +2668,15 @@ function renderBoard() {
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          ${o.deliveryDate ? `<div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate)}</div>` : ''}
+          ${orderWhenHtml_(o, '')}
         </div>
       </div>
-      ${isBlendid_() ? blendidStampsHtml_(o) : `<div class="assigned-strip"><span>✅ ${escapeHtml(o.assignedTo)}</span><span>printed ${fmtTime(o.printedAt)}</span></div>`}
-      <div class="card-actions">
+      ${isBlendid_() ? blendidStampsHtml_(o) : `<div class="assigned-strip"><span>✅ ${escapeHtml(o.assignedTo)}</span><span>printed ${fmtTimeCard_(o.printedAt)}</span></div>`}
+      <div class="card-bottom"><div class="card-tools">
         <button class="btn-secondary" data-reprint="${o.orderId}">🖨 Reprint</button>
         ${isBlendid_() ? '' : `<button class="btn-secondary" data-print-packing-labels="${o.orderId}">🏷 Labels</button>`}
         ${coaBtnHtml_(o)}
-      </div>
+      </div></div>
     </div>`).join('');
 
   attachCardHandlers();
@@ -3668,9 +3694,6 @@ function renderProductionBoard() {
     const age = queueAgeMinutes(o, o._packDate);
     const flagClass = age >= critMin ? 'flag-crit' : age >= warnMin ? 'flag-warn' : 'flag-ok';
     const overdue = o._packDate < today;
-    const deliverLine = overdue
-      ? `<div class="order-overdue">⚠ Should've been processed ${fmtDateLong(o._packDate)}</div>`
-      : (o.deliveryDate ? `<div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate)}</div>` : '');
     const printedNote = productionPrintNotesHtml(o);
     return `<div class="order-card ${flagClass}${splitIsOther_(o) ? ' other-shift' : ''}" data-order-id="${o.orderId}" data-search="${searchBlob(o)}">
       <div class="order-card-head">
@@ -3678,8 +3701,7 @@ function renderProductionBoard() {
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          ${deliverLine}
+          ${orderWhenHtml_(o, overdue ? "Should've been processed " + fmtDateLong(o._packDate) : '')}
           ${ownerLineHtml_(o)}
           ${printedNote}
         </div>
@@ -3688,14 +3710,14 @@ function renderProductionBoard() {
       ${itemSummaryHtml(o.items, 'Production')}
       ${moveShiftBtnHtml_(o)}
       ${productionProgressHtml(o)}
-      <div class="prod-actions">
+      <div class="card-bottom"><div class="card-tools">
         <button class="btn-secondary" data-prod-print-slip="${o.orderId}">🖨 Slip</button>
         <button class="btn-secondary" data-prod-print-labels="${o.orderId}">🏷 Labels</button>
       </div>
-      <div class="prod-actions" style="margin-top:8px;">
+      <div class="card-main">
         <button class="btn-secondary" data-prod-partial="${o.orderId}">📝 Log progress</button>
         <button class="btn-primary" data-prod-complete="${o.orderId}">Complete</button>
-      </div>
+      </div></div>
     </div>`;
   }).join('');
 
@@ -3707,8 +3729,7 @@ function renderProductionBoard() {
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          <div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate || o._packDate)}</div>
+          ${orderWhenHtml_(o, '', o.deliveryDate || o._packDate)}
         </div>
         <div class="schedule-badge">Process ${fmtDateLong(o._packDate)}</div>
       </div>
@@ -3723,21 +3744,20 @@ function renderProductionBoard() {
           <div class="order-ref">${escapeHtml(o.sageRef)}</div>
           <div class="order-customer">${escapeHtml(o.customerName || '')}</div>
           ${orderNotesLine(o)}
-          <div class="order-arrived">Arrived ${fmtTime(o.createdAt)}</div>
-          ${o.deliveryDate ? `<div class="order-deliver">Deliver ${fmtDateLong(o.deliveryDate)}</div>` : ''}
+          ${orderWhenHtml_(o, '')}
         </div>
       </div>
       ${itemSummaryHtml(o.items, 'Production')}
       ${productionPrintNotesHtml(o)}
-      <div class="assigned-strip"><span>✅ Completed${o.productionCompletedBy ? ' by ' + escapeHtml(o.productionCompletedBy) : ''}</span><span>${fmtTime(o.productionCompletedAt)}</span></div>
-      <div class="card-actions">
-        <button class="btn-secondary" data-prod-incomplete="${o.orderId}">↩ Not complete</button>
-      </div>
-      <div class="card-actions" style="margin-top:8px;">
+      <div class="assigned-strip"><span>✅ Completed${o.productionCompletedBy ? ' by ' + escapeHtml(o.productionCompletedBy) : ''}</span><span>${fmtTimeCard_(o.productionCompletedAt)}</span></div>
+      <div class="card-bottom"><div class="card-tools">
         <button class="btn-secondary" data-prod-reprint-slip="${o.orderId}">🖨 Slip</button>
         <button class="btn-secondary" data-prod-reprint-labels="${o.orderId}">🏷 Labels</button>
         ${coaBtnHtml_(o)}
       </div>
+      <div class="card-tools">
+        <button class="btn-secondary" data-prod-incomplete="${o.orderId}">↩ Not complete</button>
+      </div></div>
     </div>`).join('');
 
   attachProductionCardHandlers();
@@ -4819,17 +4839,17 @@ function prepCardHtml_(t, canManage) {
   if (t.status === 'Done') {
     cls += ' done';
     status = `<div class="assigned-strip"><span>✅ Done${t.completedBy ? ' by ' + escapeHtml(t.completedBy) : ''}</span><span>${t.completedAt ? fmtTime(t.completedAt) : ''}</span></div>`;
-    actions = `<div class="prep-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="reopen" data-prep-id="${id}">↩ Re-open</button>` : ''}</div>`;
+    actions = `<div class="card-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="reopen" data-prep-id="${id}">↩ Re-open</button>` : ''}</div>`;
   } else if (t.status === 'Skipped') {
     cls += ' skipped';
     status = `<div class="prep-meta">⏭ Skipped${t.adjustedBy ? ' by ' + escapeHtml(t.adjustedBy) : ''}${t.note ? ' - ' + escapeHtml(t.note) : ''}</div>`;
     actions = canManage ? `<div class="card-actions"><button class="btn-secondary" data-prep-action="restore" data-prep-id="${id}">Restore</button></div>` : '';
   } else {
-    if (t.lastLoggedBy) status = `<div class="prep-meta">Last logged by ${escapeHtml(t.lastLoggedBy)}${t.lastLoggedAt ? ' at ' + fmtTime(t.lastLoggedAt) : ''}</div>`;
+    if (t.lastLoggedBy) status = `<div class="prep-meta">Last logged by ${escapeHtml(t.lastLoggedBy)}${t.lastLoggedAt ? ' at ' + fmtTimeCard_(t.lastLoggedAt) : ''}</div>`;
     // Same order as an order tile: Slip / Labels on top, then Log progress / Complete.
     // 12 Dec 2026: Slip / Labels (+ Adjust / Skip for managers) in one small row, then Log progress / Complete.
-    actions = `<div class="prep-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="adjust" data-prep-id="${id}">✏️ Adjust</button><button class="btn-secondary" data-prep-action="skip" data-prep-id="${id}">⏭ Skip</button>` : ''}</div>
-      <div class="prod-actions" style="margin-top:8px;">
+    actions = `<div class="card-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="adjust" data-prep-id="${id}">✏️ Adjust</button><button class="btn-secondary" data-prep-action="skip" data-prep-id="${id}">⏭ Skip</button>` : ''}</div>
+      <div class="card-main">
         <button class="btn-secondary" data-prep-action="log" data-prep-id="${id}">📝 Log progress</button>
         <button class="btn-primary" data-prep-action="complete" data-prep-id="${id}">Complete</button>
       </div>`;
@@ -4842,7 +4862,7 @@ function prepCardHtml_(t, canManage) {
     </div>
     <div class="prep-target-row"><div class="prep-target">${prepQty_(t.targetQty)} <small>${unit}</small></div><div class="prep-done">${prepQty_(t.qtyCompleted)} ${unit} done · ${pct}%</div></div>
     <div class="prep-bar"><span style="width:${pct}%;"></span></div>
-    ${notes}${carry}${status}${actions}
+    ${notes}${carry}${status}${actions ? `<div class="card-bottom">${actions}</div>` : ''}
   </div>`;
 }
 
@@ -5036,7 +5056,7 @@ function prepLabelPagesHtml_(t, chunks) {
 // prepped so far, or on the target when nothing has been logged yet. No question asked - the Labels button prints straight away.
 // 10 Nov 2026 (Shane): when the tile's labels were printed and by whom (first print; reprints shown with the latest).
 function prepLabelsLine_(t) {
-  let s = `🏷 Labels printed ${fmtTime(t.labelsPrintedAt)}${t.labelsPrintedBy ? ' · ' + escapeHtml(t.labelsPrintedBy) : ''}`;
+  let s = `🏷 Labels printed ${fmtTimeCard_(t.labelsPrintedAt)}${t.labelsPrintedBy ? ' · ' + escapeHtml(t.labelsPrintedBy) : ''}`;
   if (t.labelsPrintCount > 1 && t.labelsLastPrintedAt) s += ` · reprinted ${t.labelsPrintCount - 1}×, last ${fmtTime(t.labelsLastPrintedAt)}${t.labelsLastPrintedBy ? ' by ' + escapeHtml(t.labelsLastPrintedBy) : ''}`;
   return `<div class="prep-meta">${s}</div>`;
 }
