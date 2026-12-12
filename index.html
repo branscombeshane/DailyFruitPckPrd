@@ -127,7 +127,7 @@
   .empty-note{color:var(--muted);text-align:center;font-size:15px;max-width:420px;}
 
   /* ---------- board ---------- */
-  #board-view,#mfg-view{padding:18px;max-width:1400px;margin:0 auto;}
+  #board-view,#mfg-view,#production-view{padding:18px;max-width:1400px;margin:0 auto;}
   .section-heading{
     font-size:15px;font-weight:700;color:var(--muted);text-transform:uppercase;
     letter-spacing:.6px;margin:26px 0 12px;display:flex;align-items:center;gap:10px;
@@ -458,6 +458,34 @@
   .rev-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:14px;font-weight:800;color:var(--ink);}
   .rev-pct{font-size:18px;font-weight:800;}
   .rev-info .rev-msg{display:inline;margin-left:6px;}
+  /* 12 Dec 2026 (Shane: Production board busy): prep stock = one row of small progress chips + compact tiles in their own grid */
+  .rev-bar{display:flex;flex-wrap:wrap;gap:10px;}
+  .rev-bar .rev-card{flex:1 1 340px;max-width:500px;}
+  .rev-bar .rev-foot{flex:1 1 230px;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;margin-top:0;}
+  .prep-chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px;}
+  .prep-chip{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:7px 12px;cursor:pointer;min-width:170px;display:flex;flex-direction:column;gap:4px;}
+  .prep-chip:hover{border-color:var(--green);}
+  .prep-chip .pc-top{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ink);}
+  .prep-chip .pc-top b{color:var(--green-dark);white-space:nowrap;}
+  .prep-chip.open .pc-top b{color:var(--warn);}
+  .prep-chip .pc-bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;}
+  .prep-chip .pc-bar span{display:block;height:100%;background:var(--green);}
+  .prep-chip .pc-sub{font-size:11.5px;color:var(--muted);font-weight:600;}
+  .prep-chip.alert{border-color:#c0392b;background:#fdf1ef;}
+  .prep-chip.alert .pc-top b{color:#b3261e;}
+  .prep-tile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:6px;}
+  .prep-target-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+  .prep-done{font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap;}
+  .prep-tile-grid .prep-card{padding:12px 14px;border-left-width:6px;}
+  .prep-tile-grid .prep-item-name{font-size:17px;}
+  .prep-tile-grid .prep-target{font-size:24px;margin-top:2px;}
+  .prep-tile-grid .prep-bar{height:8px;margin:6px 0 4px;}
+  .prep-tile-grid .prep-meta{margin-top:2px;font-size:12px;}
+  .prep-tile-grid .prod-actions{margin-top:8px;}
+  .prep-tile-grid .prod-actions button{padding:10px 8px;font-size:14px;white-space:nowrap;}
+  .prep-tile-grid .prep-tools{display:flex;gap:5px;margin-top:10px;}
+  .prep-tile-grid .prep-tools button{flex:1 1 0;min-width:0;margin:0;padding:6px 2px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #production-view .rev-bar.hidden + .section-heading{margin-top:4px;}
   .fold-head{cursor:pointer;user-select:none;}
   .fold-caret{display:inline-block;width:14px;color:var(--muted);}
   .fold-hidden{display:none!important;}
@@ -900,17 +928,15 @@
       </span>
     </div>
     <div id="prep-receive"></div>
-    <div class="prep-stats" id="prep-stats" data-fold-body="prepstock"></div>
+    <div class="prep-chips" id="prep-stats" data-fold-body="prepstock"></div>
     <div class="empty-board hidden" id="prep-empty" data-fold-body="prepstock" style="padding:24px 20px;">No prep tiles for today yet. They are created automatically each morning - or tap Generate / recalculate. (Prep items and the products that use them are set up in Admin &gt; Prep.)</div>
+    <!-- 12 Dec 2026: the prep tiles have their own grid here (they used to share the Needs processing grid with the orders). -->
+    <div class="prep-tile-grid" id="prep-grid" data-fold-body="prepstock"></div>
   </div>
 
   <div class="split-bar hidden" id="prod-split-bar"></div>
   <div class="section-heading" id="prod-needs-heading">Needs processing <span class="count" id="prod-needs-count">0</span></div>
-  <!-- The prep stock tiles (#prep-grid) and the order tiles (#prod-needs-grid) share ONE grid, prep tiles first (display:contents on both). -->
-  <div class="order-grid" id="prod-needs-wrap">
-    <div id="prep-grid" data-fold-body="prepstock" style="display:contents;"></div>
-    <div class="order-grid" id="prod-needs-grid" style="display:contents;"></div>
-  </div>
+  <div class="order-grid" id="prod-needs-grid"></div>
   <div class="empty-board hidden" id="prod-needs-empty">All caught up — nothing waiting on production 🎉</div>
 
   <div class="section-heading" id="prod-scheduled-heading">Scheduled <span class="count" id="prod-scheduled-count">0</span></div>
@@ -1460,7 +1486,7 @@
 // SITE_VERSION (30 Nov 2026): bump it AND version.json together on every change to this site. Open tablets compare it with
 // version.json every 5 minutes and reload themselves at a quiet moment (see siteVersionCheck_ near the end), so floor
 // tablets that are never reloaded by hand still get new builds - needed for the move of the server to Supabase.
-const SITE_VERSION = '2026-12-11.3';
+const SITE_VERSION = '2026-12-12.1';
 const APP_CONFIG = {
   API_URL: 'https://cswxhdjnpnnfidouhcpd.supabase.co/functions/v1/packing?forceFunctionRegion=eu-central-1', // Supabase, pinned to Frankfurt next to the database (switch-over); was the Apps Script /exec URL
   // 27 Nov 2026: Blendid manufacturing/stock runs in its own Apps Script app (BlendidMfgPrivate); the actions in
@@ -4780,7 +4806,7 @@ function prepCardHtml_(t, canManage) {
   const today = todayDateStr();
   const carry = t.date !== today ? `<div class="prep-meta">⏮ From ${escapeHtml(fmtDateLong(t.date))} - still open</div>` : '';
   let notes = '';
-  if (t.forDay) notes += `<div class="prep-meta"><strong>Prepping for ${escapeHtml(prepForText_(t))}</strong></div>`;
+  if (t.forDay) notes += `<div class="prep-meta"><strong>For ${escapeHtml(prepForText_(t))}</strong></div>`;
   if (t.source === 'Manual') notes += `<div class="prep-meta">➕ Added by ${escapeHtml(t.adjustedBy || 'a manager')}</div>`;
   else if (t.adjustedBy && t.status !== 'Skipped') notes += `<div class="prep-meta">✏️ Adjusted by ${escapeHtml(t.adjustedBy)} (calculated ${prepQty_(t.calcQty)} ${unit})</div>`;
   if (t.note && t.status !== 'Skipped') notes += `<div class="prep-meta">${escapeHtml(t.note)}</div>`;
@@ -4793,7 +4819,7 @@ function prepCardHtml_(t, canManage) {
   if (t.status === 'Done') {
     cls += ' done';
     status = `<div class="assigned-strip"><span>✅ Done${t.completedBy ? ' by ' + escapeHtml(t.completedBy) : ''}</span><span>${t.completedAt ? fmtTime(t.completedAt) : ''}</span></div>`;
-    actions = `<div class="prod-actions">${labelBtn}</div>${canManage ? `<div class="card-actions" style="margin-top:8px;"><button class="btn-secondary" data-prep-action="reopen" data-prep-id="${id}">↩ Re-open</button></div>` : ''}`;
+    actions = `<div class="prep-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="reopen" data-prep-id="${id}">↩ Re-open</button>` : ''}</div>`;
   } else if (t.status === 'Skipped') {
     cls += ' skipped';
     status = `<div class="prep-meta">⏭ Skipped${t.adjustedBy ? ' by ' + escapeHtml(t.adjustedBy) : ''}${t.note ? ' - ' + escapeHtml(t.note) : ''}</div>`;
@@ -4801,14 +4827,12 @@ function prepCardHtml_(t, canManage) {
   } else {
     if (t.lastLoggedBy) status = `<div class="prep-meta">Last logged by ${escapeHtml(t.lastLoggedBy)}${t.lastLoggedAt ? ' at ' + fmtTime(t.lastLoggedAt) : ''}</div>`;
     // Same order as an order tile: Slip / Labels on top, then Log progress / Complete.
-    actions = `<div class="prod-actions">${labelBtn}</div>
+    // 12 Dec 2026: Slip / Labels (+ Adjust / Skip for managers) in one small row, then Log progress / Complete.
+    actions = `<div class="prep-tools">${labelBtn}${canManage ? `<button class="btn-secondary" data-prep-action="adjust" data-prep-id="${id}">✏️ Adjust</button><button class="btn-secondary" data-prep-action="skip" data-prep-id="${id}">⏭ Skip</button>` : ''}</div>
       <div class="prod-actions" style="margin-top:8px;">
         <button class="btn-secondary" data-prep-action="log" data-prep-id="${id}">📝 Log progress</button>
         <button class="btn-primary" data-prep-action="complete" data-prep-id="${id}">Complete</button>
-      </div>` + (canManage ? `<div class="card-actions" style="margin-top:8px;">
-        <button class="btn-secondary" data-prep-action="adjust" data-prep-id="${id}">✏️ Adjust</button>
-        <button class="btn-secondary" data-prep-action="skip" data-prep-id="${id}">⏭ Skip</button>
-      </div>` : '');
+      </div>`;
   }
   if (t.receiveFlag === 'short') cls += ' short';
   return `<div class="${cls}" data-prep-card="${id}">
@@ -4816,9 +4840,8 @@ function prepCardHtml_(t, canManage) {
       <div class="prep-item-name">${escapeHtml(t.prepItem)}</div>
       <span class="prep-shift-badge">${escapeHtml(t.shift || 'Any shift')}</span>
     </div>
-    <div class="prep-target">${prepQty_(t.targetQty)} <small>${unit}</small></div>
+    <div class="prep-target-row"><div class="prep-target">${prepQty_(t.targetQty)} <small>${unit}</small></div><div class="prep-done">${prepQty_(t.qtyCompleted)} ${unit} done · ${pct}%</div></div>
     <div class="prep-bar"><span style="width:${pct}%;"></span></div>
-    <div class="prep-meta">${prepQty_(t.qtyCompleted)} of ${prepQty_(t.targetQty)} ${unit} done (${pct}%)</div>
     ${notes}${carry}${status}${actions}
   </div>`;
 }
@@ -4842,13 +4865,15 @@ function renderPrepSection() {
     const g = byItem[t.prepItem] || (byItem[t.prepItem] = { unit: t.unit, target: 0, done: 0, tiles: 0, open: 0 });
     g.target += t.targetQty; g.done += t.qtyCompleted; g.tiles++; if (t.status === 'Open') g.open++;
   });
+  // 12 Dec 2026 (Shane: board busy): one row of small chips (was a row of big stat tiles); still tap-through.
   const shortTile = canManage ? prepShortfallTileHtml_() : '';
   document.getElementById('prep-stats').innerHTML = shortTile + Object.keys(byItem).sort().map(name => {
     const g = byItem[name];
-    return `<div class="stat-card ${g.open === 0 ? '' : 'warn'}" data-prep-stat="${escapeHtml(name)}">
-      <div class="stat-value">${prepQty_(g.done)} / ${prepQty_(g.target)}</div>
-      <div class="stat-label">${escapeHtml(name)} (${escapeHtml(g.unit || 'kg')})</div>
-      <div class="stat-sub">${g.tiles} tile${g.tiles === 1 ? '' : 's'} - ${g.open} still open. Tap to see how it was worked out.</div>
+    const pct = g.target > 0 ? Math.min(100, Math.round(g.done / g.target * 100)) : 0;
+    return `<div class="prep-chip${g.open === 0 ? '' : ' open'}" data-prep-stat="${escapeHtml(name)}" title="Tap to see how it was worked out">
+      <div class="pc-top"><span>${escapeHtml(name)}</span><b>${prepQty_(g.done)} / ${prepQty_(g.target)} ${escapeHtml(g.unit || 'kg')}</b></div>
+      <div class="pc-bar"><span style="width:${pct}%;"></span></div>
+      <div class="pc-sub">${g.tiles} tile${g.tiles === 1 ? '' : 's'} · ${g.open} open</div>
     </div>`;
   }).join('');
 
@@ -5011,7 +5036,7 @@ function prepLabelPagesHtml_(t, chunks) {
 // prepped so far, or on the target when nothing has been logged yet. No question asked - the Labels button prints straight away.
 // 10 Nov 2026 (Shane): when the tile's labels were printed and by whom (first print; reprints shown with the latest).
 function prepLabelsLine_(t) {
-  let s = `🏷 Labels printed ${fmtTime(t.labelsPrintedAt)}${t.labelsPrintedBy ? ' by ' + escapeHtml(t.labelsPrintedBy) : ''}`;
+  let s = `🏷 Labels printed ${fmtTime(t.labelsPrintedAt)}${t.labelsPrintedBy ? ' · ' + escapeHtml(t.labelsPrintedBy) : ''}`;
   if (t.labelsPrintCount > 1 && t.labelsLastPrintedAt) s += ` · reprinted ${t.labelsPrintCount - 1}×, last ${fmtTime(t.labelsLastPrintedAt)}${t.labelsLastPrintedBy ? ' by ' + escapeHtml(t.labelsLastPrintedBy) : ''}`;
   return `<div class="prep-meta">${s}</div>`;
 }
@@ -5175,10 +5200,9 @@ function prepShortfallTileHtml_() {
   const list = prepShortfalls_();
   const week = addDaysStr(todayDateStr(), -6);
   const recent = list.filter(t => String(t.receivedAt).slice(0, 10) >= week).length;
-  return `<div class="stat-card ${list.length ? 'warn' : ''}" data-prep-shortfalls="1" style="${list.length ? 'border-color:#c0392b;' : ''}">
-      <div class="stat-value">${list.length}</div>
-      <div class="stat-label">⚠ Prep shortfalls (14 days)</div>
-      <div class="stat-sub">${recent} in the last 7 days. Tap for details.</div>
+  return `<div class="prep-chip${list.length ? ' alert' : ''}" data-prep-shortfalls="1" title="Tap for details">
+      <div class="pc-top"><span>⚠ Prep shortfalls</span><b>${list.length}</b></div>
+      <div class="pc-sub">last 14 days · ${recent} in the last 7</div>
     </div>`;
 }
 function openPrepShortfalls_() {
